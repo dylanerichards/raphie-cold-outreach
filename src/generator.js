@@ -7,6 +7,7 @@
 import OpenAI from 'openai';
 
 import { config } from './config.js';
+import { EmailConstraints } from './constraints.js';
 
 const TONE_GUIDANCE = {
   direct: 'Direct: concise and to the point. Lead with the value, skip pleasantries.',
@@ -24,15 +25,21 @@ export class EmailGenerator {
   #client;
   #model;
   #confidenceThreshold;
+  #constraints;
+  #maxAttempts;
 
   constructor({
     client,
     model = config.openaiModel,
     confidenceThreshold = EmailGenerator.CONFIDENCE_THRESHOLD,
+    constraints = new EmailConstraints(),
+    maxAttempts = 3,
   } = {}) {
     this.#client = client;
     this.#model = model;
     this.#confidenceThreshold = confidenceThreshold;
+    this.#constraints = constraints;
+    this.#maxAttempts = maxAttempts;
   }
 
   // Maps the helper's companyType to an audience + likely-support-challenge
@@ -91,7 +98,9 @@ export class EmailGenerator {
   }
 
   // Pure prompt builder. Returns the chat messages for the OpenAI call.
-  buildMessages({ input, gtm }) {
+  // `violations` (from a rejected prior draft) are fed back as corrective
+  // guidance so the model fixes them on the next attempt.
+  buildMessages({ input, gtm, violations = [] }) {
     const { name, company, description, tone } = input;
 
     const system = [
@@ -107,21 +116,33 @@ export class EmailGenerator {
       '  improving resolution time, deflecting repetitive tickets, helping agents.',
       '- A suggestion to meet up or hop on a short call.',
       '',
+      'Sign the email as "Raphie". Never leave placeholder text such as',
+      '[Your Name] or [Your Position]. Return only the email body: start with the',
+      'greeting and do not add a subject line.',
+      '',
       'When go-to-market context is provided, write like someone who understands',
       'what kind of company this is (operator vs. platform vs. supplier vs.',
       "affiliate) and the support challenges they likely face. Weave in only the",
       'details that add value; leave out the rest.',
+      '',
+      'Hard rules — the email must obey every one of these:',
+      ...this.#constraints.describe().map((rule) => `- ${rule}`),
       '',
       `Tone — ${TONE_GUIDANCE[tone] ?? tone}`,
     ].join('\n');
 
     const hints = this.#hintsSection(gtm);
 
+    const correction = violations.length
+      ? ['', 'Your previous draft broke these rules. Rewrite it so none remain:', ...violations.map((v) => `- ${v}`)]
+      : [];
+
     const user = [
       `Recipient's name: ${name}`,
       `Company: ${company}`,
       `Company description: ${description}`,
       ...(hints ? ['', hints] : []),
+      ...correction,
       '',
       'Write the cold outreach email now. Return only the email body.',
     ].join('\n');
@@ -132,14 +153,27 @@ export class EmailGenerator {
     ];
   }
 
+  // Generates the email, regenerating when the draft breaks a constraint.
+  // Each retry feeds the violations back to the model. After maxAttempts the
+  // last draft is returned as a best effort (the caller can re-validate it).
   async generate({ input, gtm }) {
     const openai = this.#client ?? new OpenAI({ apiKey: config.openaiApiKey });
 
-    const response = await openai.chat.completions.create({
-      model: this.#model,
-      messages: this.buildMessages({ input, gtm }),
-    });
+    let email;
+    let violations = [];
 
-    return response.choices[0].message.content.trim();
+    for (let attempt = 1; attempt <= this.#maxAttempts; attempt++) {
+      const response = await openai.chat.completions.create({
+        model: this.#model,
+        messages: this.buildMessages({ input, gtm, violations }),
+      });
+
+      email = response.choices[0].message.content.trim();
+      violations = this.#constraints.validate(email);
+
+      if (violations.length === 0) return email;
+    }
+
+    return email;
   }
 }

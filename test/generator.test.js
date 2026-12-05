@@ -45,6 +45,20 @@ test('prompt reflects the chosen tone', () => {
   assert.notEqual(direct, warm);
 });
 
+test('prompt states the hard output constraints up front', () => {
+  const text = combinedText(messagesFor({ input }));
+
+  assert.match(text, /em dash/i);
+  assert.match(text, /fantastic/i);
+});
+
+test('prompt instructs signing as Raphie without placeholders', () => {
+  const text = combinedText(messagesFor({ input }));
+
+  assert.match(text, /placeholder/i);
+  assert.match(text, /sign/i);
+});
+
 test('prompt requires the mandatory email elements', () => {
   const text = combinedText(messagesFor({ input }));
 
@@ -104,6 +118,57 @@ test('builds a valid prompt when no GTM hints are provided', () => {
 
   assert.match(text, /Alex Gould/);
   assert.doesNotMatch(text, /igaming/);
+});
+
+// A client that returns scripted outputs in order (repeats the last one).
+function scriptedClient(outputs) {
+  const calls = [];
+  return {
+    calls,
+    chat: {
+      completions: {
+        create: async (args) => {
+          calls.push(args);
+          const content = outputs[Math.min(calls.length - 1, outputs.length - 1)];
+          return { choices: [{ message: { content } }] };
+        },
+      },
+    },
+  };
+}
+
+const DIRTY_EMAIL = 'Hi Jane. We offer fast replies — and clean handoffs.'; // em dash
+const CLEAN_EMAIL = [
+  'Hi Jane.',
+  '',
+  'We help teams automate verification and payouts.',
+  '',
+  'Would you be open to a call?',
+  '',
+  'Raphie',
+].join('\n');
+
+test('regenerates when a draft violates constraints and returns the first clean draft', async () => {
+  const client = scriptedClient([DIRTY_EMAIL, CLEAN_EMAIL]);
+  const generator = new EmailGenerator({ client, model: 'm', maxAttempts: 3 });
+
+  const email = await generator.generate({ input });
+
+  assert.equal(email, CLEAN_EMAIL);
+  assert.equal(client.calls.length, 2);
+  // The violation is fed back to the model on the retry.
+  const retryPrompt = client.calls[1].messages.map((m) => m.content).join('\n');
+  assert.match(retryPrompt, /em dash|previous draft/i);
+});
+
+test('returns the last draft after exhausting regeneration attempts', async () => {
+  const client = scriptedClient([DIRTY_EMAIL]); // never clean
+  const generator = new EmailGenerator({ client, model: 'm', maxAttempts: 2 });
+
+  const email = await generator.generate({ input });
+
+  assert.equal(email, DIRTY_EMAIL);
+  assert.equal(client.calls.length, 2);
 });
 
 test('generate() returns the model output via the injected client', async () => {

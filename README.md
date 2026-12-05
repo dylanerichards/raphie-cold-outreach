@@ -8,8 +8,9 @@ a go-to-market helper endpoint and the OpenAI API.
 ## Status
 
 Working end to end: the CLI collects input, enriches it with GTM hints (when the
-helper responds confidently), and generates a tailored email via the OpenAI API.
-The "must not feel AI-generated" output validator is the remaining piece.
+helper responds confidently), generates a tailored email via the OpenAI API, and
+enforces the "must not feel AI-generated" output rules, regenerating when a draft
+breaks them.
 
 ## Setup
 
@@ -88,3 +89,22 @@ When the hints are trusted, we don't dump them into the prompt as a flat list.
 
 The model is then told to weave in the details that matter and ignore the rest,
 rather than restating fields mechanically.
+
+### Output constraints ("must not feel AI-generated")
+
+`src/constraints.js` (`EmailConstraints`) enforces Raphie's output rules:
+
+- **Hard bans:** em dashes; sentences starting with "Furthermore"/"Additionally";
+  the word "fantastic".
+- **Structural:** at most one exclamation mark; no two consecutive sentences
+  starting with the same word; no sentence longer than 30 words.
+
+`validate(text)` returns a list of human-readable violations (empty when clean).
+Enforcement is two-layered:
+
+1. **Proactive** — the rules are stated up front in the prompt. `describe()` is
+   the single source of truth, so the prompt and the validator can't drift apart.
+2. **Reactive (regeneration)** — after each draft, `EmailGenerator` validates the
+   output; if it breaks any rule it regenerates (up to 3 attempts), feeding the
+   specific violations back to the model as corrective guidance. If the cap is
+   reached, the best-effort draft is returned and the CLI warns about what's left.

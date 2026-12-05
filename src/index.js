@@ -7,11 +7,13 @@
 import { InputCollector } from './cli.js';
 import { GtmClient } from './gtm.js';
 import { EmailGenerator } from './generator.js';
+import { EmailConstraints } from './constraints.js';
 
 async function main() {
   const collector = new InputCollector();
   const gtmClient = new GtmClient();
-  const generator = new EmailGenerator();
+  const constraints = new EmailConstraints();
+  const generator = new EmailGenerator({ constraints });
 
   const input = await collector.collect();
 
@@ -25,6 +27,12 @@ async function main() {
   console.log('----- EMAIL -----\n');
   console.log(email);
   console.log('\n-----------------');
+
+  const remaining = constraints.validate(email);
+  if (remaining.length > 0) {
+    console.warn('\nWarning: the email still breaks some output rules after regeneration:');
+    for (const violation of remaining) console.warn(`  - ${violation}`);
+  }
 }
 
 main().catch((err) => {
