@@ -16,7 +16,7 @@
     "format:check": "prettier --check ."
   },
   "engines": {
-    "node": ">=18"
+    "node": ">=22"
   },
   "keywords": [
     "cli",
@@ -24,8 +24,8 @@
     "cold-outreach",
     "igaming"
   ],
-  "author": "",
-  "license": "ISC",
+  "author": "Dylan E. Richards",
+  "license": "MIT",
   "dependencies": {
     "@inquirer/prompts": "^8.8.1",
     "dotenv": "^18.0.10",
