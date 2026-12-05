@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { fetchCompanyAnalysis } from '../src/gtm.js';
+import { GtmClient } from '../src/gtm.js';
 
 const HINTS = {
   vertical: 'igaming',
@@ -39,11 +39,12 @@ const noSleep = async () => {};
 test('posts { name } as JSON and returns the parsed hints on success', async () => {
   const { fetchImpl, calls } = queuedFetch([jsonResponse(200, HINTS)]);
 
-  const result = await fetchCompanyAnalysis('Big Bet Sports', {
+  const client = new GtmClient({
     fetchImpl,
     endpoint: 'https://example.test/company-analysis',
     sleep: noSleep,
   });
+  const result = await client.fetchCompanyAnalysis('Big Bet Sports');
 
   assert.deepEqual(result, HINTS);
   assert.equal(calls.length, 1);
@@ -58,7 +59,8 @@ test('retries on 503 and returns hints once it succeeds', async () => {
     jsonResponse(200, HINTS),
   ]);
 
-  const result = await fetchCompanyAnalysis('Big Bet Sports', { fetchImpl, sleep: noSleep });
+  const client = new GtmClient({ fetchImpl, sleep: noSleep });
+  const result = await client.fetchCompanyAnalysis('Big Bet Sports');
 
   assert.deepEqual(result, HINTS);
   assert.equal(calls.length, 2);
@@ -71,11 +73,8 @@ test('returns null after exhausting retries on persistent 503', async () => {
     jsonResponse(503, {}),
   ]);
 
-  const result = await fetchCompanyAnalysis('Big Bet Sports', {
-    fetchImpl,
-    retries: 2,
-    sleep: noSleep,
-  });
+  const client = new GtmClient({ fetchImpl, retries: 2, sleep: noSleep });
+  const result = await client.fetchCompanyAnalysis('Big Bet Sports');
 
   assert.equal(result, null);
   assert.equal(calls.length, 3); // initial + 2 retries
@@ -88,11 +87,8 @@ test('returns null when the request keeps failing (timeout / network error)', as
     new Error('aborted'),
   ]);
 
-  const result = await fetchCompanyAnalysis('Big Bet Sports', {
-    fetchImpl,
-    retries: 2,
-    sleep: noSleep,
-  });
+  const client = new GtmClient({ fetchImpl, retries: 2, sleep: noSleep });
+  const result = await client.fetchCompanyAnalysis('Big Bet Sports');
 
   assert.equal(result, null);
   assert.equal(calls.length, 3);

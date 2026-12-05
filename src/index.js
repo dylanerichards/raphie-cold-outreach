@@ -4,19 +4,23 @@
 //
 // The output constraint validator is a separate piece and not wired in yet.
 
-import { collectInput } from './cli.js';
-import { fetchCompanyAnalysis } from './gtm.js';
-import { generateEmail } from './generator.js';
+import { InputCollector } from './cli.js';
+import { GtmClient } from './gtm.js';
+import { EmailGenerator } from './generator.js';
 
 async function main() {
-  const input = await collectInput();
+  const collector = new InputCollector();
+  const gtmClient = new GtmClient();
+  const generator = new EmailGenerator();
+
+  const input = await collector.collect();
 
   console.log('\nLooking up go-to-market hints...');
-  const gtm = await fetchCompanyAnalysis(input.company);
+  const gtm = await gtmClient.fetchCompanyAnalysis(input.company);
   console.log(gtm ? 'Hints retrieved.' : 'No hints available — continuing without them.');
 
   console.log('\nGenerating email...\n');
-  const email = await generateEmail({ input, gtm });
+  const email = await generator.generate({ input, gtm });
 
   console.log('----- EMAIL -----\n');
   console.log(email);

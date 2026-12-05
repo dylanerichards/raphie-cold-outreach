@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { collectInput } from '../src/cli.js';
+import { InputCollector } from '../src/cli.js';
 
 // Build a fake `ask` that returns queued answers in order, for the text fields.
 function fakeAsker(answers) {
@@ -17,7 +17,7 @@ test('collects recipient, company, description, and tone', async () => {
   ]);
   const selectTone = async () => 'direct';
 
-  const result = await collectInput({ ask, selectTone });
+  const result = await new InputCollector({ ask, selectTone }).collect();
 
   assert.deepEqual(result, {
     name: 'Alex Gould',
@@ -35,7 +35,7 @@ test('trims surrounding whitespace from the text fields', async () => {
   ]);
   const selectTone = async () => 'warm';
 
-  const result = await collectInput({ ask, selectTone });
+  const result = await new InputCollector({ ask, selectTone }).collect();
 
   assert.equal(result.name, 'Alex Gould');
   assert.equal(result.company, 'Big Bet Sports');
@@ -52,7 +52,7 @@ test('offers "direct" and "warm" as the tone choices', async () => {
     return 'warm';
   };
 
-  const result = await collectInput({ ask, selectTone });
+  const result = await new InputCollector({ ask, selectTone }).collect();
 
   assert.equal(result.tone, 'warm');
   assert.deepEqual(

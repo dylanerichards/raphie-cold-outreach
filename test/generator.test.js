@@ -1,7 +1,14 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { buildMessages, generateEmail, CONFIDENCE_THRESHOLD } from '../src/generator.js';
+import { EmailGenerator } from '../src/generator.js';
+
+const input = {
+  name: 'Alex Gould',
+  company: 'Big Bet Sports',
+  description: 'A sportsbook operator with high withdrawal volume and frequent KYC tickets',
+  tone: 'direct',
+};
 
 const highConfidenceGtm = {
   vertical: 'igaming',
@@ -13,19 +20,16 @@ const highConfidenceGtm = {
   confidence: 0.85,
 };
 
-const input = {
-  name: 'Alex Gould',
-  company: 'Big Bet Sports',
-  description: 'A sportsbook operator with high withdrawal volume and frequent KYC tickets',
-  tone: 'direct',
-};
-
 function combinedText(messages) {
   return messages.map((m) => m.content).join('\n');
 }
 
+function messagesFor(args) {
+  return new EmailGenerator().buildMessages(args);
+}
+
 test('prompt encodes the recipient, company, and description', () => {
-  const text = combinedText(buildMessages({ input }));
+  const text = combinedText(messagesFor({ input }));
 
   assert.match(text, /Alex Gould/);
   assert.match(text, /Big Bet Sports/);
@@ -33,8 +37,8 @@ test('prompt encodes the recipient, company, and description', () => {
 });
 
 test('prompt reflects the chosen tone', () => {
-  const direct = combinedText(buildMessages({ input: { ...input, tone: 'direct' } }));
-  const warm = combinedText(buildMessages({ input: { ...input, tone: 'warm' } }));
+  const direct = combinedText(messagesFor({ input: { ...input, tone: 'direct' } }));
+  const warm = combinedText(messagesFor({ input: { ...input, tone: 'warm' } }));
 
   assert.match(direct, /direct/i);
   assert.match(warm, /warm/i);
@@ -42,7 +46,7 @@ test('prompt reflects the chosen tone', () => {
 });
 
 test('prompt requires the mandatory email elements', () => {
-  const text = combinedText(buildMessages({ input }));
+  const text = combinedText(messagesFor({ input }));
 
   // Why the company's space is a candidate for automation.
   assert.match(text, /automat/i);
@@ -53,29 +57,29 @@ test('prompt requires the mandatory email elements', () => {
 });
 
 test('folds in GTM hints when confidence is at/above the threshold', () => {
-  const gtm = { ...highConfidenceGtm, confidence: CONFIDENCE_THRESHOLD };
-  const text = combinedText(buildMessages({ input, gtm }));
+  const gtm = { ...highConfidenceGtm, confidence: EmailGenerator.CONFIDENCE_THRESHOLD };
+  const text = combinedText(messagesFor({ input, gtm }));
 
   assert.match(text, /igaming/);
   assert.match(text, /high_volume/);
 });
 
 test('ignores GTM hints when confidence is below the threshold', () => {
-  const gtm = { ...highConfidenceGtm, confidence: CONFIDENCE_THRESHOLD - 0.01 };
-  const text = combinedText(buildMessages({ input, gtm }));
+  const gtm = { ...highConfidenceGtm, confidence: EmailGenerator.CONFIDENCE_THRESHOLD - 0.01 };
+  const text = combinedText(messagesFor({ input, gtm }));
 
   assert.doesNotMatch(text, /igaming/);
   assert.doesNotMatch(text, /high_volume/);
 });
 
 test('builds a valid prompt when no GTM hints are provided', () => {
-  const text = combinedText(buildMessages({ input, gtm: null }));
+  const text = combinedText(messagesFor({ input, gtm: null }));
 
   assert.match(text, /Alex Gould/);
   assert.doesNotMatch(text, /igaming/);
 });
 
-test('generateEmail returns the model output via the injected client', async () => {
+test('generate() returns the model output via the injected client', async () => {
   const calls = [];
   const fakeClient = {
     chat: {
@@ -88,7 +92,8 @@ test('generateEmail returns the model output via the injected client', async () 
     },
   };
 
-  const email = await generateEmail({ input, client: fakeClient, model: 'test-model' });
+  const generator = new EmailGenerator({ client: fakeClient, model: 'test-model' });
+  const email = await generator.generate({ input });
 
   assert.equal(email, 'Hi Alex,\n\nGreat fit.\n\nRaphie');
   assert.equal(calls.length, 1);

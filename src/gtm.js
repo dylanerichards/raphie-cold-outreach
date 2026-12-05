@@ -12,62 +12,72 @@
 
 import { config } from './config.js';
 
-const DEFAULTS = {
-  timeoutMs: 5000,
-  retries: 2,
-  backoffMs: 300,
-};
+export class GtmClient {
+  #fetchImpl;
+  #endpoint;
+  #timeoutMs;
+  #retries;
+  #backoffMs;
+  #sleep;
 
-async function postOnce(endpoint, name, { fetchImpl, timeoutMs }) {
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), timeoutMs);
-  try {
-    return await fetchImpl(endpoint, {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ name }),
-      signal: controller.signal,
-    });
-  } finally {
-    clearTimeout(timer);
-  }
-}
-
-export async function fetchCompanyAnalysis(companyName, options = {}) {
-  const {
+  constructor({
     fetchImpl = fetch,
     endpoint = config.gtmEndpoint,
-    timeoutMs = DEFAULTS.timeoutMs,
-    retries = DEFAULTS.retries,
-    backoffMs = DEFAULTS.backoffMs,
+    timeoutMs = 5000,
+    retries = 2,
+    backoffMs = 300,
     sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
-  } = options;
+  } = {}) {
+    this.#fetchImpl = fetchImpl;
+    this.#endpoint = endpoint;
+    this.#timeoutMs = timeoutMs;
+    this.#retries = retries;
+    this.#backoffMs = backoffMs;
+    this.#sleep = sleep;
+  }
 
-  for (let attempt = 0; attempt <= retries; attempt++) {
-    const retriable = attempt < retries;
+  async #postOnce(name) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), this.#timeoutMs);
     try {
-      const response = await postOnce(endpoint, companyName, { fetchImpl, timeoutMs });
+      return await this.#fetchImpl(this.#endpoint, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ name }),
+        signal: controller.signal,
+      });
+    } finally {
+      clearTimeout(timer);
+    }
+  }
 
-      if (response.status === 503) {
+  async fetchCompanyAnalysis(companyName) {
+    for (let attempt = 0; attempt <= this.#retries; attempt++) {
+      const retriable = attempt < this.#retries;
+      try {
+        const response = await this.#postOnce(companyName);
+
+        if (response.status === 503) {
+          if (retriable) {
+            await this.#sleep(this.#backoffMs * 2 ** attempt);
+            continue;
+          }
+          return null;
+        }
+
+        if (!response.ok) return null; // non-retriable failure -> fallback
+
+        return await response.json();
+      } catch {
+        // Timeout (abort) or network error.
         if (retriable) {
-          await sleep(backoffMs * 2 ** attempt);
+          await this.#sleep(this.#backoffMs * 2 ** attempt);
           continue;
         }
         return null;
       }
-
-      if (!response.ok) return null; // non-retriable failure -> fallback
-
-      return await response.json();
-    } catch {
-      // Timeout (abort) or network error.
-      if (retriable) {
-        await sleep(backoffMs * 2 ** attempt);
-        continue;
-      }
-      return null;
     }
-  }
 
-  return null;
+    return null;
+  }
 }

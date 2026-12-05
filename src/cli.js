@@ -15,7 +15,7 @@ const TONE_CHOICES = [
   { name: 'Warm', value: 'warm' },
 ];
 
-// Builds a default `ask` backed by readline. Injectable for testing.
+// Builds a default `ask` backed by readline.
 function createReadlineAsker() {
   const rl = readline.createInterface({ input: stdin, output: stdout });
   const ask = (question) => rl.question(question);
@@ -23,16 +23,28 @@ function createReadlineAsker() {
   return ask;
 }
 
-export async function collectInput({ ask, selectTone = select } = {}) {
-  const asker = ask ?? createReadlineAsker();
-  try {
-    const name = (await asker("Recipient's name: ")).trim();
-    const company = (await asker('Company name: ')).trim();
-    const description = (await asker('Short company description: ')).trim();
-    const tone = await selectTone({ message: 'Tone', choices: TONE_CHOICES });
+export class InputCollector {
+  #ask;
+  #selectTone;
 
-    return { name, company, description, tone };
-  } finally {
-    asker.close?.();
+  // `ask` and `selectTone` are injectable for testing; both default to the
+  // real readline / inquirer implementations.
+  constructor({ ask, selectTone = select } = {}) {
+    this.#ask = ask;
+    this.#selectTone = selectTone;
+  }
+
+  async collect() {
+    const asker = this.#ask ?? createReadlineAsker();
+    try {
+      const name = (await asker("Recipient's name: ")).trim();
+      const company = (await asker('Company name: ')).trim();
+      const description = (await asker('Short company description: ')).trim();
+      const tone = await this.#selectTone({ message: 'Tone', choices: TONE_CHOICES });
+
+      return { name, company, description, tone };
+    } finally {
+      asker.close?.();
+    }
   }
 }
