@@ -1,7 +1,6 @@
 import 'dotenv/config';
 
 // Central place for configuration and environment-derived values.
-// TODO: validate OPENAI_API_KEY presence before running the generator.
 
 export const config = {
   openaiApiKey: process.env.OPENAI_API_KEY,

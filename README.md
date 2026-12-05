@@ -108,3 +108,41 @@ Enforcement is two-layered:
    output; if it breaks any rule it regenerates (up to 3 attempts), feeding the
    specific violations back to the model as corrective guidance. If the cap is
    reached, the best-effort draft is returned and the CLI warns about what's left.
+
+## Testing
+
+```bash
+npm test
+```
+
+Uses the Node built-in test runner (no extra dependencies). The prompt builder,
+constraint validator, GTM client, and regeneration loop are all unit-tested with
+injected fakes, so the suite runs fast and never calls the real OpenAI or helper
+APIs.
+
+## A note on the live helper endpoint
+
+At the time of writing, the helper endpoint returns `503` for every request
+because its own backend model was retired upstream (`model:
+claude-sonnet-4-5-20250929 ... retired on 2026-11-30`). This is a server-side
+failure, not a client bug — and it exercises exactly the reliability path the
+challenge describes: the client retries, then falls back to `null`, and the email
+is still generated from the user's input. The tailoring logic was verified by
+feeding hand-built hint payloads straight to the generator.
+
+## With more time
+
+- **Enforce the "must include" requirements**, not just the bans: validate that
+  the recipient name, company name, and a call-to-action actually appear, and
+  regenerate if they don't — reusing the existing regeneration loop.
+- **Tone-specific sign-off** ("Warm regards" for warm, "Best" for direct) to match
+  the sample emails more closely.
+- **Few-shot prompting** using the two provided examples to pull output style even
+  closer to what Raphie wants.
+- **Non-interactive mode** (CLI flags or piped JSON) for scripting and easier
+  end-to-end testing without the TTY select.
+- **Tooling**: ESLint + Prettier and a CI workflow running `npm test`.
+- **Sturdier sentence tokenizer** for the constraint checker (handle abbreviations
+  and edge punctuation beyond the current line/punctuation split).
+- **Config surface**: make the confidence threshold, model, and retry policy
+  env-configurable, and cache GTM responses per company name.

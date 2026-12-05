@@ -4,12 +4,18 @@
 //
 // The output constraint validator is a separate piece and not wired in yet.
 
+import { config } from './config.js';
 import { InputCollector } from './cli.js';
 import { GtmClient } from './gtm.js';
 import { EmailGenerator } from './generator.js';
 import { EmailConstraints } from './constraints.js';
 
 async function main() {
+  if (!config.openaiApiKey) {
+    console.error('Missing OPENAI_API_KEY. Copy .env.example to .env and add your key.');
+    process.exit(1);
+  }
+
   const collector = new InputCollector();
   const gtmClient = new GtmClient();
   const constraints = new EmailConstraints();
