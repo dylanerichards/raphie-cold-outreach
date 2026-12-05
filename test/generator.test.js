@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { buildMessages, generateEmail } from './generator.js';
+import { buildMessages, generateEmail } from '../src/generator.js';
 
 const input = {
   name: 'Alex Gould',

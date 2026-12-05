@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { collectInput } from './cli.js';
+import { collectInput } from '../src/cli.js';
 
 // Build a fake `ask` that returns queued answers in order, for the text fields.
 function fakeAsker(answers) {
