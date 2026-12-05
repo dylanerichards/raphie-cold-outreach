@@ -15,6 +15,12 @@ const TONE_GUIDANCE = {
   warm: 'Warm: friendly and personable, while staying professional and brief.',
 };
 
+// Sign-off per tone, to match the style of Raphie's sample emails.
+const TONE_SIGNOFF = {
+  direct: 'Best',
+  warm: 'Warm regards',
+};
+
 export class EmailGenerator {
   // Confidence gate for GTM hints. The helper's `confidence` (0.0-1.0) says how
   // much it actually knows about the company. At/above this line we trust the
@@ -112,6 +118,7 @@ export class EmailGenerator {
   // guidance so the model fixes them on the next attempt.
   buildMessages({ input, gtm, violations = [] }) {
     const { name, company, description, tone } = input;
+    const signoff = TONE_SIGNOFF[tone] ?? TONE_SIGNOFF.direct;
 
     const system = [
       'You are Raphie, a customer-service automation product for companies in the',
@@ -126,9 +133,9 @@ export class EmailGenerator {
       '  improving resolution time, deflecting repetitive tickets, helping agents.',
       '- A suggestion to meet up or hop on a short call.',
       '',
-      'Sign the email as "Raphie". Never leave placeholder text such as',
-      '[Your Name] or [Your Position]. Return only the email body: start with the',
-      'greeting and do not add a subject line.',
+      `Sign off with "${signoff}," on its own line, then "Raphie" on the next line.`,
+      'Never leave placeholder text such as [Your Name] or [Your Position]. Return',
+      'only the email body: start with the greeting and do not add a subject line.',
       '',
       'When go-to-market context is provided, write like someone who understands',
       'what kind of company this is (operator vs. platform vs. supplier vs.',

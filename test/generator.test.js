@@ -59,6 +59,15 @@ test('prompt instructs signing as Raphie without placeholders', () => {
   assert.match(text, /sign/i);
 });
 
+test('prompt uses a tone-specific sign-off', () => {
+  const direct = combinedText(messagesFor({ input: { ...input, tone: 'direct' } }));
+  const warm = combinedText(messagesFor({ input: { ...input, tone: 'warm' } }));
+
+  assert.match(direct, /"Best,"/);
+  assert.match(warm, /"Warm regards,"/);
+  assert.doesNotMatch(direct, /Warm regards/);
+});
+
 test('prompt requires the mandatory email elements', () => {
   const text = combinedText(messagesFor({ input }));
 
