@@ -13,8 +13,35 @@ const TONE_GUIDANCE = {
   warm: 'Warm: friendly and personable, while staying professional and brief.',
 };
 
+// Confidence gate for GTM hints. The helper's `confidence` (0.0-1.0) says how
+// much it actually knows about the company. At/above this line we trust the
+// hints and let them tailor the email; below it we ignore them entirely and
+// rely only on the user's own description, so a wild low-confidence guess never
+// shapes the outreach. 0.5 is the midpoint: "more likely right than not".
+export const CONFIDENCE_THRESHOLD = 0.5;
+
+// Renders trusted GTM hints as prompt text, or null when they should be ignored.
+function hintsSection(gtm) {
+  if (!gtm || typeof gtm.confidence !== 'number' || gtm.confidence < CONFIDENCE_THRESHOLD) {
+    return null;
+  }
+
+  const lines = [
+    gtm.vertical && `- Vertical: ${gtm.vertical}`,
+    gtm.companyType && `- Company type: ${gtm.companyType}`,
+    gtm.operatingRegions?.length && `- Operating regions: ${gtm.operatingRegions.join(', ')}`,
+    gtm.supportMotion && `- Support motion: ${gtm.supportMotion}`,
+    typeof gtm.isCryptoRelated === 'boolean' && `- Crypto-related: ${gtm.isCryptoRelated}`,
+    gtm.kycAmlIntensity && `- KYC/AML intensity: ${gtm.kycAmlIntensity}`,
+  ].filter(Boolean);
+
+  if (lines.length === 0) return null;
+
+  return ['Verified go-to-market context (use it to tailor the email):', ...lines].join('\n');
+}
+
 // Pure prompt builder. Returns the chat messages for the OpenAI call.
-export function buildMessages({ input }) {
+export function buildMessages({ input, gtm }) {
   const { name, company, description, tone } = input;
 
   const system = [
@@ -33,10 +60,13 @@ export function buildMessages({ input }) {
     `Tone — ${TONE_GUIDANCE[tone] ?? tone}`,
   ].join('\n');
 
+  const hints = hintsSection(gtm);
+
   const user = [
     `Recipient's name: ${name}`,
     `Company: ${company}`,
     `Company description: ${description}`,
+    ...(hints ? ['', hints] : []),
     '',
     'Write the cold outreach email now. Return only the email body.',
   ].join('\n');
@@ -47,13 +77,13 @@ export function buildMessages({ input }) {
   ];
 }
 
-export async function generateEmail({ input, client, model } = {}) {
+export async function generateEmail({ input, gtm, client, model } = {}) {
   const openai = client ?? new OpenAI({ apiKey: config.openaiApiKey });
   const resolvedModel = model ?? config.openaiModel;
 
   const response = await openai.chat.completions.create({
     model: resolvedModel,
-    messages: buildMessages({ input }),
+    messages: buildMessages({ input, gtm }),
   });
 
   return response.choices[0].message.content.trim();

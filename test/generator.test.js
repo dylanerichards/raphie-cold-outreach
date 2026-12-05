@@ -1,7 +1,17 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { buildMessages, generateEmail } from '../src/generator.js';
+import { buildMessages, generateEmail, CONFIDENCE_THRESHOLD } from '../src/generator.js';
+
+const highConfidenceGtm = {
+  vertical: 'igaming',
+  companyType: 'operator',
+  operatingRegions: ['US'],
+  supportMotion: 'high_volume',
+  isCryptoRelated: false,
+  kycAmlIntensity: 'high',
+  confidence: 0.85,
+};
 
 const input = {
   name: 'Alex Gould',
@@ -40,6 +50,29 @@ test('prompt requires the mandatory email elements', () => {
   assert.match(text, /Raphie/);
   // A suggestion to meet / hop on a call.
   assert.match(text, /\bcall\b|meet/i);
+});
+
+test('folds in GTM hints when confidence is at/above the threshold', () => {
+  const gtm = { ...highConfidenceGtm, confidence: CONFIDENCE_THRESHOLD };
+  const text = combinedText(buildMessages({ input, gtm }));
+
+  assert.match(text, /igaming/);
+  assert.match(text, /high_volume/);
+});
+
+test('ignores GTM hints when confidence is below the threshold', () => {
+  const gtm = { ...highConfidenceGtm, confidence: CONFIDENCE_THRESHOLD - 0.01 };
+  const text = combinedText(buildMessages({ input, gtm }));
+
+  assert.doesNotMatch(text, /igaming/);
+  assert.doesNotMatch(text, /high_volume/);
+});
+
+test('builds a valid prompt when no GTM hints are provided', () => {
+  const text = combinedText(buildMessages({ input, gtm: null }));
+
+  assert.match(text, /Alex Gould/);
+  assert.doesNotMatch(text, /igaming/);
 });
 
 test('generateEmail returns the model output via the injected client', async () => {
