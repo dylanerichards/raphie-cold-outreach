@@ -1,17 +1,22 @@
 #!/usr/bin/env node
 
-// Entry point: wires the CLI, GTM helper, generator, and constraints together.
+// Entry point: collect input, generate the email, print it.
 //
-// Flow (to implement):
-//   1. collectInput()          -> prompt for recipient/company/description/tone
-//   2. fetchCompanyAnalysis()  -> enrich with GTM hints (graceful on failure)
-//   3. generateEmail()         -> build prompt + call OpenAI
-//   4. validateEmail()         -> enforce constraints, regenerate if needed
-//   5. print the final email
+// gtm enrichment and the output constraint validator are separate pieces
+// and not wired in yet.
+
+import { collectInput } from './cli.js';
+import { generateEmail } from './generator.js';
 
 async function main() {
-  // TODO: implement the flow described above.
-  console.log('Scaffold ready. Implementation pending.');
+  const input = await collectInput();
+
+  console.log('\nGenerating email...\n');
+  const email = await generateEmail({ input });
+
+  console.log('----- EMAIL -----\n');
+  console.log(email);
+  console.log('\n-----------------');
 }
 
 main().catch((err) => {
