@@ -1,0 +1,517 @@
+// Dashboard logic: switch request types, call the local pipeline endpoints,
+// and render results. All dynamic/user text is set via textContent, never
+// interpolated into HTML.
+
+const PANELS = {
+  generate: {
+    title: 'Generate email',
+    subtitle: 'Run the full pipeline: GTM lookup, generation, and output checks.',
+  },
+  gtm: {
+    title: 'GTM lookup',
+    subtitle: 'Fetch structured go-to-market hints for a company.',
+  },
+  constraints: {
+    title: 'Constraint check',
+    subtitle: "Validate any text against Raphie's output rules.",
+  },
+};
+
+let tone = 'direct';
+
+// ---------- helpers ----------
+
+function $(selector, root = document) {
+  return root.querySelector(selector);
+}
+
+async function postJSON(url, body) {
+  const res = await fetch(url, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify(body),
+  });
+  const data = await res.json().catch(() => ({ error: 'The server sent a response I could not read.' }));
+  if (!res.ok) throw new Error(data.error || 'The request failed.');
+  return data;
+}
+
+function card(inner) {
+  const el = document.createElement('div');
+  el.className = 'card';
+  el.innerHTML = inner;
+  return el;
+}
+
+function escapeHtml(s) {
+  return s.replace(
+    /[&<>"']/g,
+    (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c],
+  );
+}
+
+// Recursively turn embedded JSON strings into real objects, so a nested payload
+// (e.g. an error message that itself contains JSON) prints readably.
+function deepParse(value) {
+  if (typeof value === 'string') {
+    const trimmed = value.trim();
+    if (trimmed.startsWith('{') || trimmed.startsWith('[')) {
+      try {
+        return deepParse(JSON.parse(trimmed));
+      } catch {
+        /* not JSON */
+      }
+    }
+    const brace = value.indexOf('{');
+    if (brace > 0) {
+      try {
+        const detail = JSON.parse(value.slice(brace));
+        return { text: value.slice(0, brace).trim(), detail: deepParse(detail) };
+      } catch {
+        /* no embedded JSON */
+      }
+    }
+    return value;
+  }
+  if (Array.isArray(value)) return value.map(deepParse);
+  if (value && typeof value === 'object') {
+    return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, deepParse(v)]));
+  }
+  return value;
+}
+
+// Wraps JSON tokens in spans for syntax highlighting. Structural characters
+// ({ } [ ] , : whitespace) are safe to leave as-is; token text is escaped.
+function highlightJson(json) {
+  return json.replace(
+    /"(?:\\.|[^"\\])*"(?:\s*:)?|\b(?:true|false|null)\b|-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?/g,
+    (match) => {
+      let cls = 'tok-num';
+      if (match[0] === '"') cls = match.trimEnd().endsWith(':') ? 'tok-key' : 'tok-str';
+      else if (match === 'true' || match === 'false') cls = 'tok-bool';
+      else if (match === 'null') cls = 'tok-null';
+      return `<span class="${cls}">${escapeHtml(match)}</span>`;
+    },
+  );
+}
+
+// Splits an error like `503 Service Unavailable: {json}` into a heading and a
+// pretty-printed JSON body. Falls back to the raw string when there's no JSON.
+function formatError(raw) {
+  if (!raw) return { text: '' };
+  const brace = raw.indexOf('{');
+  if (brace === -1) return { text: raw };
+  try {
+    const json = JSON.stringify(deepParse(JSON.parse(raw.slice(brace))), null, 2);
+    return { heading: raw.slice(0, brace).replace(/[:\s]+$/, ''), json };
+  } catch {
+    return { text: raw };
+  }
+}
+
+const MAX_WORDS = 30;
+
+// Splits text into sentence units with their character offsets, mirroring the
+// server's rule (split by lines, then by sentence-ending punctuation). Only used
+// for visual feedback, so it doesn't need to be byte-identical to the validator.
+function splitSentences(text) {
+  const out = [];
+  let start = 0;
+  const push = (s, e) => {
+    if (text.slice(s, e).trim()) out.push({ start: s, end: e });
+  };
+  let i = 0;
+  while (i < text.length) {
+    const ch = text[i];
+    if (ch === '\n') {
+      push(start, i);
+      while (i < text.length && text[i] === '\n') i += 1;
+      start = i;
+      continue;
+    }
+    if (ch === '.' || ch === '!' || ch === '?') {
+      let j = i + 1;
+      while (j < text.length && '.!?'.includes(text[j])) j += 1;
+      if (j >= text.length || /\s/.test(text[j])) {
+        push(start, j);
+        while (j < text.length && /[^\S\n]/.test(text[j])) j += 1;
+        start = j;
+        i = j;
+        continue;
+      }
+      i = j;
+      continue;
+    }
+    i += 1;
+  }
+  push(start, text.length);
+  return out;
+}
+
+// Character ranges of the words beyond the 30th in each over-length sentence.
+function overLengthRanges(text) {
+  const ranges = [];
+  for (const { start, end } of splitSentences(text)) {
+    const words = [...text.slice(start, end).matchAll(/\S+/g)];
+    if (words.length > MAX_WORDS) {
+      const first = words[MAX_WORDS];
+      const last = words[words.length - 1];
+      ranges.push([start + first.index, start + last.index + last[0].length]);
+    }
+  }
+  return ranges;
+}
+
+// Renders text into the highlight backdrop, wrapping over-length words in marks.
+function renderHighlightBackdrop(backdrop, text) {
+  const ranges = overLengthRanges(text);
+  let html = '';
+  let pos = 0;
+  for (const [s, e] of ranges) {
+    html += escapeHtml(text.slice(pos, s));
+    html += `<mark>${escapeHtml(text.slice(s, e))}</mark>`;
+    pos = e;
+  }
+  // Trailing newline needs a trailing char so the backdrop keeps the line.
+  html += escapeHtml(text.slice(pos)) + (text.endsWith('\n') ? ' ' : '');
+  backdrop.innerHTML = html;
+}
+
+function errorCard(message) {
+  const el = card('<h2 class="mb-1 text-sm font-semibold text-fail">Something went wrong</h2>');
+  const p = document.createElement('p');
+  p.className = 'text-sm text-muted';
+  p.textContent = message;
+  el.appendChild(p);
+  return el;
+}
+
+function checkRow(ok, text) {
+  const row = document.createElement('div');
+  row.className = 'flex items-start gap-2.5 text-sm';
+  const mark = document.createElement('span');
+  mark.className = `mt-px font-semibold ${ok ? 'text-pass' : 'text-fail'}`;
+  mark.textContent = ok ? '✓' : '✕';
+  const label = document.createElement('span');
+  label.className = ok ? 'text-ink' : 'text-fail';
+  label.textContent = text;
+  row.append(mark, label);
+  return row;
+}
+
+function confidenceMeter(confidence, threshold) {
+  const pct = Math.round((confidence ?? 0) * 100);
+  const applied = (confidence ?? 0) >= threshold;
+  const wrap = document.createElement('div');
+  wrap.innerHTML = `
+    <div class="mb-1.5 flex items-center justify-between text-sm">
+      <span class="font-medium">Confidence</span>
+      <span class="font-mono text-xs text-muted">${(confidence ?? 0).toFixed(2)}</span>
+    </div>
+    <div class="h-2 w-full overflow-hidden rounded-full bg-line">
+      <div class="h-full rounded-full ${applied ? 'bg-accent' : 'bg-warn'}" style="width:${pct}%"></div>
+    </div>
+    <p class="mt-2 text-xs ${applied ? 'text-accent-ink' : 'text-warn'}">
+      ${applied ? `At or above the ${threshold} threshold — hints applied.` : `Below the ${threshold} threshold — hints ignored.`}
+    </p>`;
+  return wrap;
+}
+
+function hintsCard(gtm, threshold, diagnostics) {
+  if (!gtm) {
+    const el = card('<h2 class="mb-1 text-sm font-semibold">Go-to-market hints</h2>');
+    const p = document.createElement('p');
+    p.className = 'text-sm text-muted';
+    p.textContent = 'No hints returned, so the email used your description alone.';
+    el.appendChild(p);
+
+    if (diagnostics) {
+      const diag = document.createElement('div');
+      diag.className = 'mt-4 space-y-1.5 rounded-lg bg-canvas p-4 text-[13px]';
+      const statusLabel = diagnostics.status ? `HTTP ${diagnostics.status}` : 'No response';
+      diag.innerHTML = `
+        <div class="flex items-center gap-2">
+          <span class="font-medium">Request status</span>
+          <span class="rounded-full bg-warn/10 px-2 py-0.5 font-mono text-xs text-warn" data-diag-status></span>
+          <span class="text-xs text-muted" data-diag-attempts></span>
+        </div>`;
+      $('[data-diag-status]', diag).textContent = statusLabel;
+      $('[data-diag-attempts]', diag).textContent =
+        `${diagnostics.attempts} attempt${diagnostics.attempts === 1 ? '' : 's'}`;
+      if (diagnostics.error) {
+        const fmt = formatError(diagnostics.error);
+        if (fmt.heading) {
+          const h = document.createElement('div');
+          h.className = 'mt-1 text-xs font-medium text-ink';
+          h.textContent = fmt.heading;
+          diag.appendChild(h);
+        }
+        const err = document.createElement('pre');
+        err.className =
+          'mt-1 overflow-x-auto whitespace-pre-wrap break-words rounded-md border border-line bg-white p-3 font-mono text-[12px] leading-relaxed text-muted';
+        if (fmt.json) {
+          err.innerHTML = highlightJson(fmt.json);
+        } else {
+          err.textContent = fmt.text;
+        }
+        diag.appendChild(err);
+      }
+      el.appendChild(diag);
+    }
+    return el;
+  }
+
+  const el = card('<h2 class="mb-4 text-sm font-semibold">Go-to-market hints</h2>');
+  el.appendChild(confidenceMeter(gtm.confidence, threshold));
+
+  const pre = document.createElement('pre');
+  pre.className = 'mt-4 overflow-x-auto rounded-lg bg-canvas p-4 font-mono text-[12px] leading-relaxed text-ink';
+  pre.textContent = JSON.stringify(gtm, null, 2);
+  el.appendChild(pre);
+  return el;
+}
+
+// ---------- renderers ----------
+
+function renderGenerate(data) {
+  const box = $('[data-result="generate"]');
+  box.innerHTML = '';
+  const wrap = document.createElement('div');
+  wrap.className = 'space-y-6';
+
+  const passed = data.violations.length === 0;
+
+  // Email card
+  const emailCard = card(`
+    <div class="mb-4 flex items-center justify-between gap-3">
+      <h2 class="text-sm font-semibold">Generated email</h2>
+      <span class="shrink-0 rounded-full px-2.5 py-1 text-xs font-medium ${
+        passed ? 'bg-pass/10 text-pass' : 'bg-fail/10 text-fail'
+      }">${passed ? 'Passed all checks' : `${data.violations.length} issue${data.violations.length > 1 ? 's' : ''}`}</span>
+    </div>
+    <div class="relative">
+      <button data-copy class="absolute right-0 top-0 rounded-md border border-line px-2 py-1 text-xs text-muted transition hover:bg-canvas">Copy</button>
+      <div data-email class="max-w-[62ch] whitespace-pre-wrap pr-16 text-[15px] leading-relaxed"></div>
+    </div>`);
+  $('[data-email]', emailCard).textContent = data.email;
+  $('[data-copy]', emailCard).addEventListener('click', async (e) => {
+    await navigator.clipboard.writeText(data.email);
+    e.target.textContent = 'Copied';
+    setTimeout(() => (e.target.textContent = 'Copy'), 1200);
+  });
+  wrap.appendChild(emailCard);
+
+  // Checks card
+  const checks = card('<h2 class="mb-3 text-sm font-semibold">Output checks</h2>');
+  const list = document.createElement('div');
+  list.className = 'space-y-2';
+  if (passed) {
+    list.appendChild(checkRow(true, 'All output rules and required elements are satisfied.'));
+  } else {
+    for (const v of data.violations) list.appendChild(checkRow(false, v));
+  }
+  checks.appendChild(list);
+  wrap.appendChild(checks);
+
+  // Hints card
+  wrap.appendChild(hintsCard(data.gtm, data.confidenceThreshold, data.diagnostics));
+
+  box.appendChild(wrap);
+}
+
+function renderGtm(data) {
+  const box = $('[data-result="gtm"]');
+  box.innerHTML = '';
+  box.appendChild(hintsCard(data.hints, data.confidenceThreshold, data.diagnostics));
+}
+
+function renderConstraints(data) {
+  const box = $('[data-result="constraints"]');
+  box.innerHTML = '';
+  const wrap = document.createElement('div');
+  wrap.className = 'space-y-6';
+
+  const violations = data.constraintViolations ?? [];
+  const clear = violations.length === 0;
+
+  const summary = card(`
+    <div class="flex items-center justify-between">
+      <h2 class="text-sm font-semibold">Result</h2>
+      <span class="rounded-full px-2.5 py-1 text-xs font-medium ${
+        clear ? 'bg-pass/10 text-pass' : 'bg-fail/10 text-fail'
+      }">${clear ? 'All clear' : `${violations.length} issue${violations.length > 1 ? 's' : ''}`}</span>
+    </div>`);
+  const list = document.createElement('div');
+  list.className = 'mt-4 space-y-2';
+  if (clear) {
+    list.appendChild(checkRow(true, 'This text breaks none of the output rules.'));
+  } else {
+    for (const v of violations) list.appendChild(checkRow(false, v));
+  }
+  summary.appendChild(list);
+  wrap.appendChild(summary);
+
+  // Rules reference
+  const rules = card('<h2 class="mb-3 text-sm font-semibold">Rules checked</h2>');
+  const rl = document.createElement('ul');
+  rl.className = 'space-y-1.5 text-sm text-muted';
+  for (const rule of data.rules ?? []) {
+    const li = document.createElement('li');
+    li.className = 'flex gap-2';
+    const dot = document.createElement('span');
+    dot.textContent = '·';
+    const t = document.createElement('span');
+    t.textContent = rule;
+    li.append(dot, t);
+    rl.appendChild(li);
+  }
+  rules.appendChild(rl);
+  wrap.appendChild(rules);
+
+  box.appendChild(wrap);
+}
+
+// ---------- wiring ----------
+
+function withLoading(button, label, fn) {
+  const original = button.innerHTML;
+  button.disabled = true;
+  button.textContent = label;
+  return fn().finally(() => {
+    button.disabled = false;
+    button.innerHTML = original;
+  });
+}
+
+// Submit a form with Cmd+Enter (mac) or Ctrl+Enter, from any field within it.
+function enableShortcutSubmit(form) {
+  form.addEventListener('keydown', (e) => {
+    if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') {
+      e.preventDefault();
+      form.requestSubmit();
+    }
+  });
+}
+
+const PANEL_STORAGE_KEY = 'raphie-active-panel';
+
+function setPanel(name) {
+  for (const nav of document.querySelectorAll('[data-nav]')) {
+    nav.classList.toggle('is-active', nav.dataset.nav === name);
+  }
+  for (const body of document.querySelectorAll('[data-panel-body]')) {
+    body.classList.toggle('is-active', body.dataset.panelBody === name);
+  }
+  $('[data-title]').textContent = PANELS[name].title;
+  $('[data-subtitle]').textContent = PANELS[name].subtitle;
+  try {
+    localStorage.setItem(PANEL_STORAGE_KEY, name);
+  } catch {
+    /* storage unavailable; ignore */
+  }
+}
+
+function setTone(value) {
+  tone = value;
+  for (const btn of document.querySelectorAll('[data-tone]')) {
+    btn.classList.toggle('is-active', btn.dataset.tone === value);
+  }
+}
+
+function init() {
+  for (const nav of document.querySelectorAll('[data-nav]')) {
+    nav.addEventListener('click', () => setPanel(nav.dataset.nav));
+  }
+  for (const btn of document.querySelectorAll('[data-tone]')) {
+    btn.addEventListener('click', () => setTone(btn.dataset.tone));
+  }
+  let savedPanel = 'generate';
+  try {
+    savedPanel = localStorage.getItem(PANEL_STORAGE_KEY) ?? 'generate';
+  } catch {
+    /* storage unavailable; ignore */
+  }
+  setPanel(PANELS[savedPanel] ? savedPanel : 'generate');
+  setTone('direct');
+
+  for (const form of document.querySelectorAll('form[data-form]')) {
+    enableShortcutSubmit(form);
+  }
+
+  // Live in-field highlight of words past the 30-word limit.
+  const field = $('#c-text');
+  const backdrop = $('[data-hl-backdrop]');
+  const syncHighlight = () => {
+    renderHighlightBackdrop(backdrop, field.value);
+    backdrop.scrollTop = field.scrollTop;
+    backdrop.scrollLeft = field.scrollLeft;
+  };
+  field.addEventListener('input', syncHighlight);
+  field.addEventListener('scroll', () => {
+    backdrop.scrollTop = field.scrollTop;
+    backdrop.scrollLeft = field.scrollLeft;
+  });
+  syncHighlight();
+
+  const insertLong = $('[data-insert-long]');
+  if (insertLong) {
+    const SAMPLE =
+      'This is a deliberately long sentence that keeps going well past the thirty word limit so you can see exactly how the checker highlights every single extra word beyond the cap in pink.';
+    insertLong.addEventListener('click', () => {
+      const current = field.value.trim();
+      field.value = current ? `${current} ${SAMPLE}` : SAMPLE;
+      field.focus();
+      syncHighlight();
+    });
+  }
+
+  $('[data-form="generate"]').addEventListener('submit', (e) => {
+    e.preventDefault();
+    const form = e.target;
+    const body = {
+      name: form.name.value.trim(),
+      company: form.company.value.trim(),
+      description: form.description.value.trim(),
+      tone,
+    };
+    const box = $('[data-result="generate"]');
+    withLoading(form.querySelector('button[type="submit"]'), 'Generating…', async () => {
+      try {
+        renderGenerate(await postJSON('/api/generate', body));
+      } catch (err) {
+        box.innerHTML = '';
+        box.appendChild(errorCard(err.message));
+      }
+    });
+  });
+
+  $('[data-form="gtm"]').addEventListener('submit', (e) => {
+    e.preventDefault();
+    const form = e.target;
+    const box = $('[data-result="gtm"]');
+    withLoading(form.querySelector('button[type="submit"]'), 'Looking up…', async () => {
+      try {
+        renderGtm(await postJSON('/api/gtm', { name: form.name.value.trim() }));
+      } catch (err) {
+        box.innerHTML = '';
+        box.appendChild(errorCard(err.message));
+      }
+    });
+  });
+
+  $('[data-form="constraints"]').addEventListener('submit', (e) => {
+    e.preventDefault();
+    const form = e.target;
+    const box = $('[data-result="constraints"]');
+    withLoading(form.querySelector('button[type="submit"]'), 'Checking…', async () => {
+      try {
+        renderConstraints(await postJSON('/api/validate', { text: form.text.value }));
+      } catch (err) {
+        box.innerHTML = '';
+        box.appendChild(errorCard(err.message));
+      }
+    });
+  });
+}
+
+init();

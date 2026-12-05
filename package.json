@@ -9,6 +9,7 @@
   },
   "scripts": {
     "start": "node src/index.js",
+    "web": "node web/server.js",
     "test": "node --test 'test/**/*.test.js'"
   },
   "engines": {

@@ -21,6 +21,8 @@ cp .env.example .env   # then add your OPENAI_API_KEY
 
 ## Usage
 
+### CLI
+
 ```bash
 npm start
 ```
@@ -32,6 +34,24 @@ The CLI will prompt for:
 - Short company description
 - Tone: `direct` or `warm`
 
+### Web console (for testing)
+
+```bash
+npm run web   # then open http://127.0.0.1:4317
+```
+
+A small Tailwind dashboard for exercising the pipeline without the terminal. The
+sidebar switches between three request types:
+
+- **Generate email** — the full pipeline (GTM lookup → generation → checks), with
+  the email, a pass/fail badge, the output checks, and the hints it used.
+- **GTM lookup** — a company name → the raw helper hints and confidence.
+- **Constraint check** — paste any text → which output rules it breaks.
+
+The server (`web/server.js`) is zero-dependency Node `http`, reuses the exact same
+pipeline classes as the CLI, and binds to `127.0.0.1` so the OpenAI key never
+leaves the machine.
+
 ## Structure
 
 | File                  | Responsibility                                            |
@@ -41,7 +61,9 @@ The CLI will prompt for:
 | `src/gtm.js`          | Go-to-market helper endpoint client (timeout/retry/503)   |
 | `src/generator.js`    | Prompt construction + OpenAI call                         |
 | `src/constraints.js`  | Enforces the "must not feel AI-generated" output rules    |
+| `src/required-content.js` | Checks the required ("must include") elements are present |
 | `src/config.js`       | Environment/config                                        |
+| `web/`                | Zero-dependency local dashboard for testing the pipeline  |
 
 ## Notes / design decisions
 
