@@ -43,12 +43,13 @@ npm run web   # then open http://127.0.0.1:4317
 A small Tailwind dashboard for exercising the pipeline without the terminal. The
 sidebar switches between three request types:
 
-- **Generate email** — the full pipeline (GTM lookup → generation → checks), with
-  the email, a pass/fail badge, the output checks, and the hints it used.
-- **GTM lookup** — a company name → the raw helper hints and confidence.
-- **Constraint check** — paste any text → which output rules it breaks.
+- **Generate email:** the full pipeline (GTM lookup, generation, then checks),
+  showing the email, a pass/fail badge, the output checks, and the hints it used.
+- **GTM lookup:** takes a company name and shows the raw helper hints and
+  confidence.
+- **Constraint check:** paste any text to see which output rules it breaks.
 
-The server (`web/server.js`) is zero-dependency Node `http`, reuses the exact same
+The server (`web/server.js`) is zero-dependency Node `http`, reuses the same
 pipeline classes as the CLI, and binds to `127.0.0.1` so the OpenAI key never
 leaves the machine.
 
@@ -71,23 +72,24 @@ leaves the machine.
 
 `src/gtm.js` wraps the helper endpoint defensively:
 
-- **Timeout** — each attempt is abandoned after 5s via `AbortController`.
-- **Retry** — on `503` and on timeout/network errors, up to 2 retries (3 attempts
-  total) with exponential backoff (300ms → 600ms).
-- **Graceful fallback** — any persistent failure resolves to `null` rather than
+- **Timeout:** each attempt is abandoned after 5s via `AbortController`.
+- **Retry:** on `503` and on timeout or network errors, up to 2 retries (3
+  attempts total) with exponential backoff (300ms, then 600ms).
+- **Graceful fallback:** any persistent failure resolves to `null` instead of
   throwing, so the email is still generated from the user's own input.
 
 ### Confidence handling
 
-The helper's `confidence` (0.0–1.0) reflects how much it actually knows about the
-company. We gate on a single threshold, **0.5**:
+The helper's `confidence` (0.0 to 1.0) reflects how much it actually knows about
+the company. We gate on a single threshold, **0.5**:
 
-- **confidence ≥ 0.5** — the hints (vertical, company type, regions, support
-  motion, KYC/AML intensity, etc.) are folded into the prompt to tailor the email.
-- **confidence < 0.5** — the hints are ignored entirely; the email is built only
-  from the user's own company description.
+- **confidence ≥ 0.5:** the hints (vertical, company type, regions, support
+  motion, KYC/AML intensity, and so on) are folded into the prompt to tailor the
+  email.
+- **confidence < 0.5:** the hints are ignored entirely, and the email is built
+  only from the user's own company description.
 
-Reasoning: below the midpoint a hint is "more likely wrong than right," and a
+Reasoning: below the midpoint a hint is "more likely wrong than right." A
 confident-sounding email built on a bad guess is worse than one built only on
 what the user told us. 0.5 is a deliberately simple, defensible line; the
 constant lives in `src/generator.js` (`CONFIDENCE_THRESHOLD`) and is easy to tune.
@@ -100,10 +102,10 @@ When the hints are trusted, we don't dump them into the prompt as a flat list.
 - **`companyType` drives the framing.** It's mapped to the audience and the
   support challenges that type of company actually faces, so the email reads like
   the writer understands the recipient's world:
-  - _operator_ → player-facing volume (verification/KYC, withdrawals, promo disputes, event spikes)
-  - _B2B platform_ → client-facing integration/API/config questions
-  - _supplier / payments provider_ → two-sided demand (operators **and** end users)
-  - _affiliate_ → lighter support, more partner/payout/tracking questions
+  - _operator_: player-facing volume (verification/KYC, withdrawals, promo disputes, event spikes)
+  - _B2B platform_: client-facing integration/API/config questions
+  - _supplier / payments provider_: two-sided demand (operators **and** end users)
+  - _affiliate_: lighter support, more partner/payout/tracking questions
 - **Crypto context is conditional.** Wallet/settlement framing appears only when
   `isCryptoRelated` is true; `isCryptoRelated: false` is dropped as noise.
 - **Low-value fields are de-emphasized.** `operatingRegions` is passed only as
@@ -124,17 +126,17 @@ rather than restating fields mechanically.
 `validate(text)` returns a list of human-readable violations (empty when clean).
 Enforcement is two-layered:
 
-1. **Proactive** — the rules are stated up front in the prompt. `describe()` is
+1. **Proactive:** the rules are stated up front in the prompt. `describe()` is
    the single source of truth, so the prompt and the validator can't drift apart.
-2. **Reactive (regeneration)** — after each draft, `EmailGenerator` validates the
-   output; if it breaks any rule it regenerates (up to 3 attempts), feeding the
-   specific violations back to the model as corrective guidance. If the cap is
+2. **Reactive (regeneration):** after each draft, `EmailGenerator` validates the
+   output, and if it breaks any rule it regenerates (up to 3 attempts), feeding
+   the specific violations back to the model as corrective guidance. If the cap is
    reached, the best-effort draft is returned and the CLI warns about what's left.
 
 ### Required content ("must include")
 
 `src/required-content.js` (`RequiredContent`) is the positive counterpart to the
-bans: it checks that the email actually contains the required elements — the
+bans. It checks that the email actually contains the required elements: the
 recipient's name, the company name, a call-to-action, the automation value
 proposition, and a mention of Raphie. The generator runs it in the same
 regeneration loop, so a draft that drops a required element is regenerated too.
@@ -159,10 +161,10 @@ APIs.
 At the time of writing, the helper endpoint returns `503` for every request
 because its own backend model was retired upstream (`model:
 claude-sonnet-4-5-20250929 ... retired on 2026-11-30`). This is a server-side
-failure, not a client bug — and it exercises exactly the reliability path the
-challenge describes: the client retries, then falls back to `null`, and the email
-is still generated from the user's input. The tailoring logic was verified by
-feeding hand-built hint payloads straight to the generator.
+failure rather than a client bug, and it exercises exactly the reliability path
+the challenge describes: the client retries, then falls back to `null`, and the
+email is still generated from the user's input. The tailoring logic was verified
+by feeding hand-built hint payloads straight to the generator.
 
 ## With more time
 
