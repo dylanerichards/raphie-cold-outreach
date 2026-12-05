@@ -26,8 +26,13 @@ async function main() {
   const input = await collector.collect();
 
   console.log('\nLooking up go-to-market hints...');
-  const gtm = await gtmClient.fetchCompanyAnalysis(input.company);
-  console.log(gtm ? 'Hints retrieved.' : 'No hints available — continuing without them.');
+  const { hints: gtm, status, error } = await gtmClient.analyze(input.company);
+  if (gtm) {
+    console.log('Hints retrieved.');
+  } else {
+    const reason = error ? ` (${status ? `HTTP ${status}` : 'no response'}: ${error})` : '';
+    console.log(`No hints available${reason} — continuing without them.`);
+  }
 
   console.log('\nGenerating email...\n');
   const email = await generator.generate({ input, gtm });

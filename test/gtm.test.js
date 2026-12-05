@@ -18,6 +18,7 @@ function jsonResponse(status, body) {
     status,
     ok: status >= 200 && status < 300,
     json: async () => body,
+    text: async () => JSON.stringify(body),
   };
 }
 
@@ -92,4 +93,44 @@ test('returns null when the request keeps failing (timeout / network error)', as
 
   assert.equal(result, null);
   assert.equal(calls.length, 3);
+});
+
+test('analyze() reports status and attempts on success', async () => {
+  const { fetchImpl } = queuedFetch([jsonResponse(200, HINTS)]);
+  const client = new GtmClient({ fetchImpl, sleep: noSleep });
+
+  const result = await client.analyze('Big Bet Sports');
+
+  assert.deepEqual(result.hints, HINTS);
+  assert.equal(result.status, 200);
+  assert.equal(result.attempts, 1);
+  assert.equal(result.error, null);
+});
+
+test('analyze() reports the 503 status and body on persistent failure', async () => {
+  const { fetchImpl } = queuedFetch([
+    jsonResponse(503, { message: 'model retired' }),
+    jsonResponse(503, { message: 'model retired' }),
+    jsonResponse(503, { message: 'model retired' }),
+  ]);
+  const client = new GtmClient({ fetchImpl, retries: 2, sleep: noSleep });
+
+  const result = await client.analyze('Big Bet Sports');
+
+  assert.equal(result.hints, null);
+  assert.equal(result.status, 503);
+  assert.equal(result.attempts, 3);
+  assert.match(result.error, /503/);
+  assert.match(result.error, /model retired/);
+});
+
+test('analyze() reports the error message on network/timeout failure', async () => {
+  const { fetchImpl } = queuedFetch([new Error('boom'), new Error('boom'), new Error('boom')]);
+  const client = new GtmClient({ fetchImpl, retries: 2, sleep: noSleep });
+
+  const result = await client.analyze('Big Bet Sports');
+
+  assert.equal(result.hints, null);
+  assert.equal(result.status, null);
+  assert.match(result.error, /boom/);
 });
