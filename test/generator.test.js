@@ -72,6 +72,33 @@ test('ignores GTM hints when confidence is below the threshold', () => {
   assert.doesNotMatch(text, /high_volume/);
 });
 
+test('tailors to an operator with player-facing support challenges', () => {
+  const gtm = { ...highConfidenceGtm, companyType: 'operator' };
+  const text = combinedText(messagesFor({ input, gtm }));
+
+  assert.match(text, /player/i);
+});
+
+test('tailors differently for a B2B platform than for an operator', () => {
+  const platform = combinedText(messagesFor({ input, gtm: { ...highConfidenceGtm, companyType: 'B2B platform' } }));
+  const operator = combinedText(messagesFor({ input, gtm: { ...highConfidenceGtm, companyType: 'operator' } }));
+
+  assert.match(platform, /client|integration/i);
+  assert.notEqual(platform, operator);
+});
+
+test('mentions wallet/crypto flows only when the company is crypto-related', () => {
+  const crypto = combinedText(
+    messagesFor({ input, gtm: { ...highConfidenceGtm, companyType: 'payments provider', isCryptoRelated: true } }),
+  );
+  const plain = combinedText(
+    messagesFor({ input, gtm: { ...highConfidenceGtm, companyType: 'payments provider', isCryptoRelated: false } }),
+  );
+
+  assert.match(crypto, /wallet|crypto/i);
+  assert.doesNotMatch(plain, /wallet|crypto/i);
+});
+
 test('builds a valid prompt when no GTM hints are provided', () => {
   const text = combinedText(messagesFor({ input, gtm: null }));
 

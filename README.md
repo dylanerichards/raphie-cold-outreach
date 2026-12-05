@@ -68,3 +68,23 @@ Reasoning: below the midpoint a hint is "more likely wrong than right," and a
 confident-sounding email built on a bad guess is worse than one built only on
 what the user told us. 0.5 is a deliberately simple, defensible line; the
 constant lives in `src/generator.js` (`CONFIDENCE_THRESHOLD`) and is easy to tune.
+
+### Which fields add value vs. noise
+
+When the hints are trusted, we don't dump them into the prompt as a flat list.
+`EmailGenerator` applies judgment about what matters:
+
+- **`companyType` drives the framing.** It's mapped to the audience and the
+  support challenges that type of company actually faces, so the email reads like
+  the writer understands the recipient's world:
+  - _operator_ → player-facing volume (verification/KYC, withdrawals, promo disputes, event spikes)
+  - _B2B platform_ → client-facing integration/API/config questions
+  - _supplier / payments provider_ → two-sided demand (operators **and** end users)
+  - _affiliate_ → lighter support, more partner/payout/tracking questions
+- **Crypto context is conditional.** Wallet/settlement framing appears only when
+  `isCryptoRelated` is true; `isCryptoRelated: false` is dropped as noise.
+- **Low-value fields are de-emphasized.** `operatingRegions` is passed only as
+  optional regulatory color, and `confidence` never enters the email content.
+
+The model is then told to weave in the details that matter and ignore the rest,
+rather than restating fields mechanically.

@@ -35,24 +35,59 @@ export class EmailGenerator {
     this.#confidenceThreshold = confidenceThreshold;
   }
 
-  // Renders trusted GTM hints as prompt text, or null when they should be ignored.
+  // Maps the helper's companyType to an audience + likely-support-challenge
+  // framing, so the email reads like the writer understands what kind of company
+  // the recipient works at. Returns null for unrecognized types (we then fall
+  // back to passing the raw companyType through).
+  #companyProfile(companyType) {
+    const t = (companyType ?? '').toLowerCase();
+
+    if (t.includes('operator')) {
+      return 'a B2C operator that supports players directly, so expect high player-facing volume: account verification and KYC, withdrawals and payout status, and promo or bonus eligibility disputes, with spikes around big events';
+    }
+    if (t.includes('affiliate')) {
+      return 'an affiliate focused on marketing and acquisition, so expect lighter direct support, with more partner, payout, and tracking questions than consumer tickets';
+    }
+    if (t.includes('platform') || t.includes('b2b')) {
+      return 'a B2B platform serving business clients, so expect client-facing integration, API, and configuration questions and technical escalations rather than high-volume consumer tickets';
+    }
+    if (t.includes('supplier') || t.includes('provider') || t.includes('payment')) {
+      return 'a supplier serving operators and often their end users, so expect two-sided demand: operators needing fast answers and end users asking about payout status and settlement timing';
+    }
+    return null;
+  }
+
+  // Renders trusted GTM hints as prompt text, or null when they should be
+  // ignored. Applies judgment about which fields add value: the companyType is
+  // turned into a support-challenge framing, obvious noise (confidence, and
+  // isCryptoRelated when false) is dropped, and crypto context is only included
+  // when the company is actually crypto-related.
   #hintsSection(gtm) {
     if (!gtm || typeof gtm.confidence !== 'number' || gtm.confidence < this.#confidenceThreshold) {
       return null;
     }
 
+    const profile = this.#companyProfile(gtm.companyType);
+
     const lines = [
+      profile
+        ? `- This looks like ${profile}.`
+        : gtm.companyType && `- Company type: ${gtm.companyType}`,
       gtm.vertical && `- Vertical: ${gtm.vertical}`,
-      gtm.companyType && `- Company type: ${gtm.companyType}`,
-      gtm.operatingRegions?.length && `- Operating regions: ${gtm.operatingRegions.join(', ')}`,
       gtm.supportMotion && `- Support motion: ${gtm.supportMotion}`,
-      typeof gtm.isCryptoRelated === 'boolean' && `- Crypto-related: ${gtm.isCryptoRelated}`,
       gtm.kycAmlIntensity && `- KYC/AML intensity: ${gtm.kycAmlIntensity}`,
+      gtm.operatingRegions?.length &&
+        `- Operating regions: ${gtm.operatingRegions.join(', ')} (reference regional/regulatory complexity only if it strengthens the message)`,
+      gtm.isCryptoRelated === true &&
+        '- Crypto and wallet flows add payout-status, settlement-timing, and wallet-related tickets.',
     ].filter(Boolean);
 
     if (lines.length === 0) return null;
 
-    return ['Verified go-to-market context (use it to tailor the email):', ...lines].join('\n');
+    return [
+      'Go-to-market context. Use the details that matter for this company and ignore the rest; do not list these fields mechanically:',
+      ...lines,
+    ].join('\n');
   }
 
   // Pure prompt builder. Returns the chat messages for the OpenAI call.
@@ -71,6 +106,11 @@ export class EmailGenerator {
       '- A clear value proposition for Raphie: automating support workflows,',
       '  improving resolution time, deflecting repetitive tickets, helping agents.',
       '- A suggestion to meet up or hop on a short call.',
+      '',
+      'When go-to-market context is provided, write like someone who understands',
+      'what kind of company this is (operator vs. platform vs. supplier vs.',
+      "affiliate) and the support challenges they likely face. Weave in only the",
+      'details that add value; leave out the rest.',
       '',
       `Tone — ${TONE_GUIDANCE[tone] ?? tone}`,
     ].join('\n');
