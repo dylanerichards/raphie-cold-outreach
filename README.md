@@ -166,9 +166,6 @@ feeding hand-built hint payloads straight to the generator.
 
 ## With more time
 
-- **Enforce the "must include" requirements**, not just the bans: validate that
-  the recipient name, company name, and a call-to-action actually appear, and
-  regenerate if they don't — reusing the existing regeneration loop.
 - **Tone-specific sign-off** ("Warm regards" for warm, "Best" for direct) to match
   the sample emails more closely.
 - **Few-shot prompting** using the two provided examples to pull output style even
