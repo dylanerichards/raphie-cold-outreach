@@ -1,0 +1,29 @@
+{
+  "name": "raphie-cold-outreach",
+  "version": "1.0.0",
+  "description": "CLI that generates cold outreach emails for Raphie using the OpenAI API and a go-to-market helper endpoint.",
+  "type": "module",
+  "main": "src/index.js",
+  "bin": {
+    "raphie": "src/index.js"
+  },
+  "scripts": {
+    "start": "node src/index.js",
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "keywords": [
+    "cli",
+    "openai",
+    "cold-outreach",
+    "igaming"
+  ],
+  "author": "",
+  "license": "ISC",
+  "dependencies": {
+    "dotenv": "^18.0.10",
+    "openai": "^7.71.0"
+  }
+}
