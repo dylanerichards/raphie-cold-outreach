@@ -3,27 +3,21 @@ import assert from 'node:assert/strict';
 
 import { collectInput } from './cli.js';
 
-// Build a fake `ask` that returns queued answers in order and records the
-// prompts it was given, so we can assert on both the result and the questions.
+// Build a fake `ask` that returns queued answers in order, for the text fields.
 function fakeAsker(answers) {
-  const prompts = [];
   let i = 0;
-  const ask = async (question) => {
-    prompts.push(question);
-    return answers[i++];
-  };
-  return { ask, prompts };
+  return async () => answers[i++];
 }
 
 test('collects recipient, company, description, and tone', async () => {
-  const { ask } = fakeAsker([
+  const ask = fakeAsker([
     'Alex Gould',
     'Big Bet Sports',
     'A sportsbook operator with high withdrawal volume',
-    'direct',
   ]);
+  const selectTone = async () => 'direct';
 
-  const result = await collectInput({ ask });
+  const result = await collectInput({ ask, selectTone });
 
   assert.deepEqual(result, {
     name: 'Alex Gould',
@@ -33,15 +27,15 @@ test('collects recipient, company, description, and tone', async () => {
   });
 });
 
-test('trims surrounding whitespace from answers', async () => {
-  const { ask } = fakeAsker([
+test('trims surrounding whitespace from the text fields', async () => {
+  const ask = fakeAsker([
     '  Alex Gould  ',
     '  Big Bet Sports ',
     ' A sportsbook operator ',
-    ' warm ',
   ]);
+  const selectTone = async () => 'warm';
 
-  const result = await collectInput({ ask });
+  const result = await collectInput({ ask, selectTone });
 
   assert.equal(result.name, 'Alex Gould');
   assert.equal(result.company, 'Big Bet Sports');
@@ -49,18 +43,20 @@ test('trims surrounding whitespace from answers', async () => {
   assert.equal(result.tone, 'warm');
 });
 
-test('re-prompts until tone is "direct" or "warm"', async () => {
-  const { ask, prompts } = fakeAsker([
-    'Alex Gould',
-    'Big Bet Sports',
-    'A sportsbook operator',
-    'friendly', // invalid
-    'DIRECT', // valid, case-insensitive
-  ]);
+test('offers "direct" and "warm" as the tone choices', async () => {
+  const ask = fakeAsker(['Alex Gould', 'Big Bet Sports', 'A sportsbook operator']);
 
-  const result = await collectInput({ ask });
+  let seenChoices;
+  const selectTone = async ({ choices }) => {
+    seenChoices = choices;
+    return 'warm';
+  };
 
-  assert.equal(result.tone, 'direct');
-  // Tone was asked twice: once rejected, once accepted.
-  assert.equal(prompts.filter((p) => /tone/i.test(p)).length, 2);
+  const result = await collectInput({ ask, selectTone });
+
+  assert.equal(result.tone, 'warm');
+  assert.deepEqual(
+    seenChoices.map((c) => c.value),
+    ['direct', 'warm'],
+  );
 });
