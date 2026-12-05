@@ -137,6 +137,10 @@ function scriptedClient(outputs) {
   };
 }
 
+// Isolate the regeneration-loop tests from the required-content validator so
+// they turn only on the constraint rules under test.
+const noRequiredContent = { validate: () => [] };
+
 const DIRTY_EMAIL = 'Hi Jane. We offer fast replies — and clean handoffs.'; // em dash
 const CLEAN_EMAIL = [
   'Hi Jane.',
@@ -150,7 +154,7 @@ const CLEAN_EMAIL = [
 
 test('regenerates when a draft violates constraints and returns the first clean draft', async () => {
   const client = scriptedClient([DIRTY_EMAIL, CLEAN_EMAIL]);
-  const generator = new EmailGenerator({ client, model: 'm', maxAttempts: 3 });
+  const generator = new EmailGenerator({ client, model: 'm', maxAttempts: 3, requiredContent: noRequiredContent });
 
   const email = await generator.generate({ input });
 
@@ -163,12 +167,27 @@ test('regenerates when a draft violates constraints and returns the first clean 
 
 test('returns the last draft after exhausting regeneration attempts', async () => {
   const client = scriptedClient([DIRTY_EMAIL]); // never clean
-  const generator = new EmailGenerator({ client, model: 'm', maxAttempts: 2 });
+  const generator = new EmailGenerator({ client, model: 'm', maxAttempts: 2, requiredContent: noRequiredContent });
 
   const email = await generator.generate({ input });
 
   assert.equal(email, DIRTY_EMAIL);
   assert.equal(client.calls.length, 2);
+});
+
+test('regenerates when a required element is missing', async () => {
+  // First draft omits the company name; second includes everything.
+  const missingCompany = 'Hi Alex. We can automate tickets with Raphie. Open to a call?';
+  const complete = 'Hi Alex. Big Bet Sports can automate tickets with Raphie. Open to a call?';
+  const client = scriptedClient([missingCompany, complete]);
+  const generator = new EmailGenerator({ client, model: 'm', maxAttempts: 3 });
+
+  const email = await generator.generate({ input });
+
+  assert.equal(email, complete);
+  assert.equal(client.calls.length, 2);
+  const retryPrompt = client.calls[1].messages.map((m) => m.content).join('\n');
+  assert.match(retryPrompt, /company|previous draft/i);
 });
 
 test('generate() returns the model output via the injected client', async () => {
@@ -184,7 +203,12 @@ test('generate() returns the model output via the injected client', async () => 
     },
   };
 
-  const generator = new EmailGenerator({ client: fakeClient, model: 'test-model' });
+  const generator = new EmailGenerator({
+    client: fakeClient,
+    model: 'test-model',
+    constraints: { validate: () => [], describe: () => [] },
+    requiredContent: noRequiredContent,
+  });
   const email = await generator.generate({ input });
 
   assert.equal(email, 'Hi Alex,\n\nGreat fit.\n\nRaphie');

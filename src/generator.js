@@ -8,6 +8,7 @@ import OpenAI from 'openai';
 
 import { config } from './config.js';
 import { EmailConstraints } from './constraints.js';
+import { RequiredContent } from './required-content.js';
 
 const TONE_GUIDANCE = {
   direct: 'Direct: concise and to the point. Lead with the value, skip pleasantries.',
@@ -26,6 +27,7 @@ export class EmailGenerator {
   #model;
   #confidenceThreshold;
   #constraints;
+  #requiredContent;
   #maxAttempts;
 
   constructor({
@@ -33,13 +35,24 @@ export class EmailGenerator {
     model = config.openaiModel,
     confidenceThreshold = EmailGenerator.CONFIDENCE_THRESHOLD,
     constraints = new EmailConstraints(),
+    requiredContent = new RequiredContent(),
     maxAttempts = 3,
   } = {}) {
     this.#client = client;
     this.#model = model;
     this.#confidenceThreshold = confidenceThreshold;
     this.#constraints = constraints;
+    this.#requiredContent = requiredContent;
     this.#maxAttempts = maxAttempts;
+  }
+
+  // Runs both checks: banned content (EmailConstraints) and required content
+  // (RequiredContent, which needs the input to know the name and company).
+  #review(email, input) {
+    return [
+      ...this.#constraints.validate(email),
+      ...this.#requiredContent.validate(email, input),
+    ];
   }
 
   // Maps the helper's companyType to an audience + likely-support-challenge
@@ -169,7 +182,7 @@ export class EmailGenerator {
       });
 
       email = response.choices[0].message.content.trim();
-      violations = this.#constraints.validate(email);
+      violations = this.#review(email, input);
 
       if (violations.length === 0) return email;
     }

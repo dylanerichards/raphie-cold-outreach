@@ -109,6 +109,18 @@ Enforcement is two-layered:
    specific violations back to the model as corrective guidance. If the cap is
    reached, the best-effort draft is returned and the CLI warns about what's left.
 
+### Required content ("must include")
+
+`src/required-content.js` (`RequiredContent`) is the positive counterpart to the
+bans: it checks that the email actually contains the required elements — the
+recipient's name, the company name, a call-to-action, the automation value
+proposition, and a mention of Raphie. The generator runs it in the same
+regeneration loop, so a draft that drops a required element is regenerated too.
+
+Matching is intentionally lenient to avoid needless regeneration: the recipient is
+matched on first name (emails greet "Hi Jane,"), and the company on its distinctive
+leading token (emails use possessives like "Riverline's").
+
 ## Testing
 
 ```bash
