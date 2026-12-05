@@ -28,11 +28,7 @@ test('collects recipient, company, description, and tone', async () => {
 });
 
 test('trims surrounding whitespace from the text fields', async () => {
-  const ask = fakeAsker([
-    '  Alex Gould  ',
-    '  Big Bet Sports ',
-    ' A sportsbook operator ',
-  ]);
+  const ask = fakeAsker(['  Alex Gould  ', '  Big Bet Sports ', ' A sportsbook operator ']);
   const selectTone = async () => 'warm';
 
   const result = await new InputCollector({ ask, selectTone }).collect();

@@ -1,0 +1,6 @@
+node_modules
+package-lock.json
+
+# Prose and the Tailwind markup are formatted by hand.
+*.md
+web/index.html

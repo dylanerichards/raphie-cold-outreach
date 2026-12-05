@@ -92,7 +92,9 @@ export class GtmClient {
         }
 
         if (!response.ok) {
-          const error = `${response.status} ${response.statusText ?? ''}`.trim() + (await this.#bodySnippet(response));
+          const error =
+            `${response.status} ${response.statusText ?? ''}`.trim() +
+            (await this.#bodySnippet(response));
           return { hints: null, attempts, status, error };
         }
 

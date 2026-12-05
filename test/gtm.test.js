@@ -55,10 +55,7 @@ test('posts { name } as JSON and returns the parsed hints on success', async () 
 });
 
 test('retries on 503 and returns hints once it succeeds', async () => {
-  const { fetchImpl, calls } = queuedFetch([
-    jsonResponse(503, {}),
-    jsonResponse(200, HINTS),
-  ]);
+  const { fetchImpl, calls } = queuedFetch([jsonResponse(503, {}), jsonResponse(200, HINTS)]);
 
   const client = new GtmClient({ fetchImpl, sleep: noSleep });
   const result = await client.fetchCompanyAnalysis('Big Bet Sports');

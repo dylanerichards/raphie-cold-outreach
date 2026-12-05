@@ -31,7 +31,9 @@ async function postJSON(url, body) {
     headers: { 'content-type': 'application/json' },
     body: JSON.stringify(body),
   });
-  const data = await res.json().catch(() => ({ error: 'The server sent a response I could not read.' }));
+  const data = await res
+    .json()
+    .catch(() => ({ error: 'The server sent a response I could not read.' }));
   if (!res.ok) throw new Error(data.error || 'The request failed.');
   return data;
 }
@@ -312,7 +314,8 @@ function hintsCard(gtm, threshold, diagnostics) {
   el.appendChild(confidenceMeter(gtm.confidence, threshold));
 
   const pre = document.createElement('pre');
-  pre.className = 'mt-4 overflow-x-auto rounded-lg bg-canvas p-4 font-mono text-[12px] leading-relaxed text-ink';
+  pre.className =
+    'mt-4 overflow-x-auto rounded-lg bg-canvas p-4 font-mono text-[12px] leading-relaxed text-ink';
   pre.textContent = JSON.stringify(gtm, null, 2);
   el.appendChild(pre);
   return el;

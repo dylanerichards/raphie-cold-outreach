@@ -49,10 +49,7 @@ export class EmailGenerator {
   // Runs both checks: banned content (EmailConstraints) and required content
   // (RequiredContent, which needs the input to know the name and company).
   #review(email, input) {
-    return [
-      ...this.#constraints.validate(email),
-      ...this.#requiredContent.validate(email, input),
-    ];
+    return [...this.#constraints.validate(email), ...this.#requiredContent.validate(email, input)];
   }
 
   // Maps the helper's companyType to an audience + likely-support-challenge
@@ -135,7 +132,7 @@ export class EmailGenerator {
       '',
       'When go-to-market context is provided, write like someone who understands',
       'what kind of company this is (operator vs. platform vs. supplier vs.',
-      "affiliate) and the support challenges they likely face. Weave in only the",
+      'affiliate) and the support challenges they likely face. Weave in only the',
       'details that add value; leave out the rest.',
       '',
       'Hard rules — the email must obey every one of these:',
@@ -147,7 +144,11 @@ export class EmailGenerator {
     const hints = this.#hintsSection(gtm);
 
     const correction = violations.length
-      ? ['', 'Your previous draft broke these rules. Rewrite it so none remain:', ...violations.map((v) => `- ${v}`)]
+      ? [
+          '',
+          'Your previous draft broke these rules. Rewrite it so none remain:',
+          ...violations.map((v) => `- ${v}`),
+        ]
       : [];
 
     const user = [

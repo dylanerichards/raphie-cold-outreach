@@ -65,7 +65,9 @@ const routes = {
 
   'POST /api/generate': async (req, res) => {
     if (!config.openaiApiKey) {
-      return sendJson(res, 500, { error: 'The server has no OPENAI_API_KEY. Add it to .env and restart.' });
+      return sendJson(res, 500, {
+        error: 'The server has no OPENAI_API_KEY. Add it to .env and restart.',
+      });
     }
     const { name, company, description, tone } = await readJson(req);
     if (!name || !company || !description || !tone) {
@@ -76,7 +78,9 @@ const routes = {
     const email = await generator.generate({ input, gtm });
     const violations = [...constraints.validate(email), ...requiredContent.validate(email, input)];
     const usedHints = Boolean(
-      gtm && typeof gtm.confidence === 'number' && gtm.confidence >= EmailGenerator.CONFIDENCE_THRESHOLD,
+      gtm &&
+      typeof gtm.confidence === 'number' &&
+      gtm.confidence >= EmailGenerator.CONFIDENCE_THRESHOLD,
     );
     sendJson(res, 200, {
       email,

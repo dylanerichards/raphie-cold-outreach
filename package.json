@@ -10,7 +10,10 @@
   "scripts": {
     "start": "node src/index.js",
     "web": "node web/server.js",
-    "test": "node --test 'test/**/*.test.js'"
+    "test": "node --test 'test/**/*.test.js'",
+    "lint": "eslint .",
+    "format": "prettier --write .",
+    "format:check": "prettier --check ."
   },
   "engines": {
     "node": ">=18"
@@ -27,5 +30,12 @@
     "@inquirer/prompts": "^8.8.1",
     "dotenv": "^18.0.10",
     "openai": "^7.71.0"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "eslint": "^10.16.0",
+    "eslint-config-prettier": "^10.1.9",
+    "globals": "^17.15.0",
+    "prettier": "^3.10.2"
   }
 }

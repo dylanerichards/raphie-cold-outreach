@@ -94,8 +94,12 @@ test('tailors to an operator with player-facing support challenges', () => {
 });
 
 test('tailors differently for a B2B platform than for an operator', () => {
-  const platform = combinedText(messagesFor({ input, gtm: { ...highConfidenceGtm, companyType: 'B2B platform' } }));
-  const operator = combinedText(messagesFor({ input, gtm: { ...highConfidenceGtm, companyType: 'operator' } }));
+  const platform = combinedText(
+    messagesFor({ input, gtm: { ...highConfidenceGtm, companyType: 'B2B platform' } }),
+  );
+  const operator = combinedText(
+    messagesFor({ input, gtm: { ...highConfidenceGtm, companyType: 'operator' } }),
+  );
 
   assert.match(platform, /client|integration/i);
   assert.notEqual(platform, operator);
@@ -103,10 +107,16 @@ test('tailors differently for a B2B platform than for an operator', () => {
 
 test('mentions wallet/crypto flows only when the company is crypto-related', () => {
   const crypto = combinedText(
-    messagesFor({ input, gtm: { ...highConfidenceGtm, companyType: 'payments provider', isCryptoRelated: true } }),
+    messagesFor({
+      input,
+      gtm: { ...highConfidenceGtm, companyType: 'payments provider', isCryptoRelated: true },
+    }),
   );
   const plain = combinedText(
-    messagesFor({ input, gtm: { ...highConfidenceGtm, companyType: 'payments provider', isCryptoRelated: false } }),
+    messagesFor({
+      input,
+      gtm: { ...highConfidenceGtm, companyType: 'payments provider', isCryptoRelated: false },
+    }),
   );
 
   assert.match(crypto, /wallet|crypto/i);
@@ -154,7 +164,12 @@ const CLEAN_EMAIL = [
 
 test('regenerates when a draft violates constraints and returns the first clean draft', async () => {
   const client = scriptedClient([DIRTY_EMAIL, CLEAN_EMAIL]);
-  const generator = new EmailGenerator({ client, model: 'm', maxAttempts: 3, requiredContent: noRequiredContent });
+  const generator = new EmailGenerator({
+    client,
+    model: 'm',
+    maxAttempts: 3,
+    requiredContent: noRequiredContent,
+  });
 
   const email = await generator.generate({ input });
 
@@ -167,7 +182,12 @@ test('regenerates when a draft violates constraints and returns the first clean 
 
 test('returns the last draft after exhausting regeneration attempts', async () => {
   const client = scriptedClient([DIRTY_EMAIL]); // never clean
-  const generator = new EmailGenerator({ client, model: 'm', maxAttempts: 2, requiredContent: noRequiredContent });
+  const generator = new EmailGenerator({
+    client,
+    model: 'm',
+    maxAttempts: 2,
+    requiredContent: noRequiredContent,
+  });
 
   const email = await generator.generate({ input });
 
