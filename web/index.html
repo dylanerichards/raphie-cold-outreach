@@ -66,15 +66,19 @@
       }
       .hl-backdrop mark {
         border-radius: 2px;
-        background: rgba(180, 35, 24, 0.16);
         color: transparent;
       }
+      /* Words past the 30-word limit (shown live as you type). */
+      .hl-backdrop mark.hl-over { background: rgba(180, 35, 24, 0.16); }
+      /* Other rule violations, set when a check runs. Distinct amber shade. */
+      .hl-backdrop mark.hl-violation { background: rgba(245, 158, 11, 0.38); }
       .hl-input {
         position: relative;
         display: block;
         width: 100%;
-        min-height: 100%;
+        min-height: 220px;
         resize: vertical;
+        overflow: hidden;
         background: transparent;
         border-color: #e4e7ec;
         color: #111418;
@@ -202,11 +206,14 @@
                   </div>
                   <p class="mt-1.5 text-xs text-muted">Words past the 30-word limit are highlighted as you type.</p>
                 </div>
-                <button type="button" data-insert-long class="btn-secondary w-full">Insert a long sentence</button>
-                <button type="submit" class="btn-primary flex w-full items-center justify-center gap-2">
-                  <span>Check against rules</span>
-                  <kbd class="kbd-hint">⌘ ↵</kbd>
-                </button>
+                <div>
+                  <p class="mb-2 text-xs text-muted">Load a sample that breaks the rules:</p>
+                  <div class="flex flex-wrap gap-2">
+                    <button type="button" data-sample="hype" class="btn-secondary">Em dashes &amp; hype</button>
+                    <button type="button" data-sample="long" class="btn-secondary">Long + stiff opener</button>
+                    <button type="button" data-sample="repeat" class="btn-secondary">Repeated openers</button>
+                  </div>
+                </div>
               </form>
               <div data-result="constraints">
                 <div class="placeholder">Paste some text and run the check to see which rules it breaks.</div>

@@ -162,18 +162,65 @@ function overLengthRanges(text) {
   return ranges;
 }
 
-// Renders text into the highlight backdrop, wrapping over-length words in marks.
-function renderHighlightBackdrop(backdrop, text) {
-  const ranges = overLengthRanges(text);
+// Character ranges of the other rule violations (everything except sentence
+// length, which is shown live). Mirrors `EmailConstraints` so the field marks
+// match the reported issues.
+function computeViolationRanges(text) {
+  const ranges = [];
+
+  for (let i = 0; i < text.length; i += 1) {
+    if (text[i] === '—') ranges.push([i, i + 1]);
+  }
+  for (const m of text.matchAll(/\bfantastic\b/gi)) {
+    ranges.push([m.index, m.index + m[0].length]);
+  }
+  const bangs = [...text.matchAll(/!/g)];
+  if (bangs.length > 1) {
+    for (const m of bangs) ranges.push([m.index, m.index + 1]);
+  }
+
+  const BANS = ['furthermore', 'additionally'];
+  const openers = splitSentences(text).map(({ start, end }) => {
+    const m = text.slice(start, end).match(/[A-Za-z']+/);
+    if (!m) return null;
+    return { word: m[0].toLowerCase(), range: [start + m.index, start + m.index + m[0].length] };
+  });
+  openers.forEach((o) => {
+    if (o && BANS.includes(o.word)) ranges.push(o.range);
+  });
+  for (let i = 1; i < openers.length; i += 1) {
+    const prev = openers[i - 1];
+    const curr = openers[i];
+    if (prev && curr && prev.word === curr.word) ranges.push(prev.range, curr.range);
+  }
+
+  return ranges;
+}
+
+// Renders text into the highlight backdrop. Over-length words get one shade,
+// the other rule violations another, so the two kinds of marks stay distinct.
+// A per-character class map keeps overlapping ranges from producing broken HTML.
+function renderHighlightBackdrop(backdrop, text, violations = []) {
+  const cls = new Array(text.length).fill(null);
+  for (const [s, e] of overLengthRanges(text)) {
+    for (let k = s; k < e; k += 1) cls[k] = 'hl-over';
+  }
+  for (const [s, e] of violations) {
+    for (let k = s; k < e; k += 1) cls[k] = 'hl-violation';
+  }
+
   let html = '';
-  let pos = 0;
-  for (const [s, e] of ranges) {
-    html += escapeHtml(text.slice(pos, s));
-    html += `<mark>${escapeHtml(text.slice(s, e))}</mark>`;
-    pos = e;
+  let i = 0;
+  while (i < text.length) {
+    const c = cls[i];
+    let j = i + 1;
+    while (j < text.length && cls[j] === c) j += 1;
+    const chunk = escapeHtml(text.slice(i, j));
+    html += c ? `<mark class="${c}">${chunk}</mark>` : chunk;
+    i = j;
   }
   // Trailing newline needs a trailing char so the backdrop keeps the line.
-  html += escapeHtml(text.slice(pos)) + (text.endsWith('\n') ? ' ' : '');
+  if (text.endsWith('\n')) html += ' ';
   backdrop.innerHTML = html;
 }
 
@@ -438,30 +485,96 @@ function init() {
     enableShortcutSubmit(form);
   }
 
-  // Live in-field highlight of words past the 30-word limit.
+  // The constraint checker validates automatically as you type (debounced), with
+  // in-field highlights: over-length words in one shade, other violations another.
   const field = $('#c-text');
   const backdrop = $('[data-hl-backdrop]');
+  const resultBox = $('[data-result="constraints"]');
+  let activeViolations = [];
+
   const syncHighlight = () => {
-    renderHighlightBackdrop(backdrop, field.value);
+    // Grow the field to fit its content so nothing is cut off. borderY accounts
+    // for the border under box-sizing: border-box; min-height keeps a floor.
+    field.style.height = 'auto';
+    const borderY = field.offsetHeight - field.clientHeight;
+    field.style.height = `${field.scrollHeight + borderY}px`;
+    renderHighlightBackdrop(backdrop, field.value, activeViolations);
     backdrop.scrollTop = field.scrollTop;
     backdrop.scrollLeft = field.scrollLeft;
   };
-  field.addEventListener('input', syncHighlight);
+
+  const runCheck = async () => {
+    const text = field.value;
+    if (!text.trim()) {
+      resultBox.innerHTML =
+        '<div class="placeholder">Start typing or load a sample to check it against the output rules.</div>';
+      activeViolations = [];
+      syncHighlight();
+      return;
+    }
+    try {
+      renderConstraints(await postJSON('/api/validate', { text }));
+      activeViolations = computeViolationRanges(text);
+    } catch (err) {
+      resultBox.innerHTML = '';
+      resultBox.appendChild(errorCard(err.message));
+      activeViolations = [];
+    }
+    syncHighlight();
+  };
+
+  let checkTimer;
+  const scheduleCheck = () => {
+    clearTimeout(checkTimer);
+    checkTimer = setTimeout(runCheck, 350);
+  };
+
+  field.addEventListener('input', () => {
+    activeViolations = []; // clear stale marks now; refreshed after the debounce
+    syncHighlight();
+    scheduleCheck();
+  });
   field.addEventListener('scroll', () => {
     backdrop.scrollTop = field.scrollTop;
     backdrop.scrollLeft = field.scrollLeft;
   });
   syncHighlight();
+  runCheck();
 
-  const insertLong = $('[data-insert-long]');
-  if (insertLong) {
-    const SAMPLE =
-      'This is a deliberately long sentence that keeps going well past the thirty word limit so you can see exactly how the checker highlights every single extra word beyond the cap in pink.';
-    insertLong.addEventListener('click', () => {
-      const current = field.value.trim();
-      field.value = current ? `${current} ${SAMPLE}` : SAMPLE;
+  // Sample emails that each break different output rules, for quick testing.
+  const SAMPLES = {
+    hype: `Hi Jane,
+
+I came across Big Bet Sports — and I think we can help. Your support team is fantastic, but volume spikes hurt! Raphie automates the repetitive tickets — withdrawals, KYC, promo questions — so agents can focus on the hard cases!
+
+Worth a quick call?
+
+Best,
+Raphie`,
+    long: `Hi Marcus,
+
+Running player support at a sportsbook during a major event means your team is fielding a huge wave of withdrawal checks, KYC escalations, and promo disputes all at once while trying to keep response times low. Furthermore, that pressure only grows as you scale into new markets.
+
+Raphie can take the repetitive load off your agents. Can I show you how next week?
+
+Best,
+Raphie`,
+    repeat: `Hi Priya,
+
+Your team handles a lot. Your agents answer the same questions every day. Your players still wait too long. Raphie automates those repetitive tickets so the team can focus on cases that actually need a human.
+
+Want to see a quick demo?
+
+Best,
+Raphie`,
+  };
+  for (const btn of document.querySelectorAll('[data-sample]')) {
+    btn.addEventListener('click', () => {
+      field.value = SAMPLES[btn.dataset.sample] ?? '';
       field.focus();
+      activeViolations = [];
       syncHighlight();
+      runCheck();
     });
   }
 
@@ -499,18 +612,11 @@ function init() {
     });
   });
 
+  // Validation is automatic, but Cmd/Ctrl+Enter still forces an immediate check.
   $('[data-form="constraints"]').addEventListener('submit', (e) => {
     e.preventDefault();
-    const form = e.target;
-    const box = $('[data-result="constraints"]');
-    withLoading(form.querySelector('button[type="submit"]'), 'Checking…', async () => {
-      try {
-        renderConstraints(await postJSON('/api/validate', { text: form.text.value }));
-      } catch (err) {
-        box.innerHTML = '';
-        box.appendChild(errorCard(err.message));
-      }
-    });
+    clearTimeout(checkTimer);
+    runCheck();
   });
 }
 
