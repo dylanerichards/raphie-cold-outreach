@@ -91,6 +91,77 @@
         box-shadow: 0 0 0 3px rgba(11, 114, 133, 0.2);
       }
 
+      /* Required-criteria annotation (Generate panel): each whole sentence that
+         satisfies a criterion carries a faint tint of its (primary) criterion
+         color at rest. Hovering a sentence deepens that tint; hovering a legend
+         chip spotlights that criterion's sentence(s) in full color and dims the
+         rest; clicking a chip locks that spotlight. */
+      [data-email] { transition: color 0.12s ease; }
+      mark.rc-sentence {
+        border-radius: 3px;
+        padding: 1px 0;
+        color: inherit;
+        cursor: pointer;
+        transition: background 0.12s ease, color 0.12s ease;
+      }
+      /* Resting tint, by the sentence's first (primary) criterion. */
+      mark.rc-sentence[data-primary='name'] { background: rgba(11, 114, 133, 0.1); }
+      mark.rc-sentence[data-primary='company'] { background: rgba(109, 40, 217, 0.09); }
+      mark.rc-sentence[data-primary='cta'] { background: rgba(6, 118, 71, 0.1); }
+      mark.rc-sentence[data-primary='automation'] { background: rgba(181, 71, 8, 0.1); }
+      mark.rc-sentence[data-primary='raphie'] { background: rgba(190, 24, 93, 0.09); }
+      /* Spotlight: fade all the email text, then relight the focused criterion's
+         sentence(s) in that criterion's color. */
+      [data-email][data-focus] { color: rgba(17, 20, 24, 0.26); }
+      [data-email][data-focus] mark.rc-sentence { background: rgba(17, 20, 24, 0.03); }
+      [data-email][data-focus='name'] mark.rc-sentence[data-keys~='name'],
+      [data-email][data-focus='company'] mark.rc-sentence[data-keys~='company'],
+      [data-email][data-focus='cta'] mark.rc-sentence[data-keys~='cta'],
+      [data-email][data-focus='automation'] mark.rc-sentence[data-keys~='automation'],
+      [data-email][data-focus='raphie'] mark.rc-sentence[data-keys~='raphie'] {
+        color: #111418;
+      }
+      [data-email][data-focus='name'] mark.rc-sentence[data-keys~='name'] { background: rgba(11, 114, 133, 0.22); }
+      [data-email][data-focus='company'] mark.rc-sentence[data-keys~='company'] { background: rgba(109, 40, 217, 0.2); }
+      [data-email][data-focus='cta'] mark.rc-sentence[data-keys~='cta'] { background: rgba(6, 118, 71, 0.2); }
+      [data-email][data-focus='automation'] mark.rc-sentence[data-keys~='automation'] { background: rgba(181, 71, 8, 0.2); }
+      [data-email][data-focus='raphie'] mark.rc-sentence[data-keys~='raphie'] { background: rgba(190, 24, 93, 0.18); }
+      /* Sentence hover: deepen that sentence's own tint. Placed after the
+         spotlight rules so that, while a spotlight is locked, hovering a dimmed
+         sentence reveals it (its tint and full-strength text) too. */
+      [data-email][data-focus] mark.rc-sentence:hover { color: #111418; }
+      mark.rc-sentence[data-primary='name']:hover { background: rgba(11, 114, 133, 0.22); }
+      mark.rc-sentence[data-primary='company']:hover { background: rgba(109, 40, 217, 0.2); }
+      mark.rc-sentence[data-primary='cta']:hover { background: rgba(6, 118, 71, 0.2); }
+      mark.rc-sentence[data-primary='automation']:hover { background: rgba(181, 71, 8, 0.2); }
+      mark.rc-sentence[data-primary='raphie']:hover { background: rgba(190, 24, 93, 0.18); }
+
+      /* Interactive legend chips. */
+      .rc-chip {
+        border-radius: 9999px;
+        padding: 2px 9px 2px 7px;
+        transition: background 0.12s ease;
+      }
+      .rc-chip[data-key] { cursor: pointer; }
+      .rc-chip[data-key]:hover { background: rgba(17, 20, 24, 0.06); }
+      .rc-chip.is-active { background: rgba(17, 20, 24, 0.1); }
+      /* is-linked: emphasis added while the sentence this chip belongs to is hovered. */
+      .rc-chip.is-linked { background: rgba(17, 20, 24, 0.08); }
+      .rc-chip.is-linked .rc-dot { transform: scale(1.35); }
+      .rc-dot {
+        display: inline-block;
+        height: 0.625rem;
+        width: 0.625rem;
+        flex-shrink: 0;
+        border-radius: 9999px;
+        transition: transform 0.12s ease;
+      }
+      .rc-dot.rc-name { background: #0b7285; }
+      .rc-dot.rc-company { background: #6d28d9; }
+      .rc-dot.rc-cta { background: #067647; }
+      .rc-dot.rc-automation { background: #b54708; }
+      .rc-dot.rc-raphie { background: #be185d; }
+
       /* JSON syntax highlighting for surfaced errors. */
       .tok-key { color: #0b7285; }
       .tok-str { color: #067647; }

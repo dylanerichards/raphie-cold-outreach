@@ -87,6 +87,7 @@ const routes = {
       gtm,
       usedHints,
       violations,
+      annotations: requiredContent.locate(email, input),
       diagnostics: { status, error, attempts },
       confidenceThreshold: EmailGenerator.CONFIDENCE_THRESHOLD,
     });

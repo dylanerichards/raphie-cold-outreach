@@ -1,5 +1,4 @@
-import { test } from 'node:test';
-import assert from 'node:assert/strict';
+import { test, expect } from '@jest/globals';
 
 import { GtmClient } from '../src/gtm.js';
 
@@ -47,11 +46,11 @@ test('posts { name } as JSON and returns the parsed hints on success', async () 
   });
   const result = await client.fetchCompanyAnalysis('Big Bet Sports');
 
-  assert.deepEqual(result, HINTS);
-  assert.equal(calls.length, 1);
-  assert.equal(calls[0].url, 'https://example.test/company-analysis');
-  assert.equal(calls[0].init.method, 'POST');
-  assert.deepEqual(JSON.parse(calls[0].init.body), { name: 'Big Bet Sports' });
+  expect(result).toEqual(HINTS);
+  expect(calls).toHaveLength(1);
+  expect(calls[0].url).toBe('https://example.test/company-analysis');
+  expect(calls[0].init.method).toBe('POST');
+  expect(JSON.parse(calls[0].init.body)).toEqual({ name: 'Big Bet Sports' });
 });
 
 test('retries on 503 and returns hints once it succeeds', async () => {
@@ -60,8 +59,8 @@ test('retries on 503 and returns hints once it succeeds', async () => {
   const client = new GtmClient({ fetchImpl, sleep: noSleep });
   const result = await client.fetchCompanyAnalysis('Big Bet Sports');
 
-  assert.deepEqual(result, HINTS);
-  assert.equal(calls.length, 2);
+  expect(result).toEqual(HINTS);
+  expect(calls).toHaveLength(2);
 });
 
 test('returns null after exhausting retries on persistent 503', async () => {
@@ -74,8 +73,8 @@ test('returns null after exhausting retries on persistent 503', async () => {
   const client = new GtmClient({ fetchImpl, retries: 2, sleep: noSleep });
   const result = await client.fetchCompanyAnalysis('Big Bet Sports');
 
-  assert.equal(result, null);
-  assert.equal(calls.length, 3); // initial + 2 retries
+  expect(result).toBeNull();
+  expect(calls).toHaveLength(3); // initial + 2 retries
 });
 
 test('returns null when the request keeps failing (timeout / network error)', async () => {
@@ -88,8 +87,8 @@ test('returns null when the request keeps failing (timeout / network error)', as
   const client = new GtmClient({ fetchImpl, retries: 2, sleep: noSleep });
   const result = await client.fetchCompanyAnalysis('Big Bet Sports');
 
-  assert.equal(result, null);
-  assert.equal(calls.length, 3);
+  expect(result).toBeNull();
+  expect(calls).toHaveLength(3);
 });
 
 test('analyze() reports status and attempts on success', async () => {
@@ -98,10 +97,10 @@ test('analyze() reports status and attempts on success', async () => {
 
   const result = await client.analyze('Big Bet Sports');
 
-  assert.deepEqual(result.hints, HINTS);
-  assert.equal(result.status, 200);
-  assert.equal(result.attempts, 1);
-  assert.equal(result.error, null);
+  expect(result.hints).toEqual(HINTS);
+  expect(result.status).toBe(200);
+  expect(result.attempts).toBe(1);
+  expect(result.error).toBeNull();
 });
 
 test('analyze() reports the 503 status and body on persistent failure', async () => {
@@ -114,11 +113,11 @@ test('analyze() reports the 503 status and body on persistent failure', async ()
 
   const result = await client.analyze('Big Bet Sports');
 
-  assert.equal(result.hints, null);
-  assert.equal(result.status, 503);
-  assert.equal(result.attempts, 3);
-  assert.match(result.error, /503/);
-  assert.match(result.error, /model retired/);
+  expect(result.hints).toBeNull();
+  expect(result.status).toBe(503);
+  expect(result.attempts).toBe(3);
+  expect(result.error).toMatch(/503/);
+  expect(result.error).toMatch(/model retired/);
 });
 
 test('analyze() reports the error message on network/timeout failure', async () => {
@@ -127,7 +126,7 @@ test('analyze() reports the error message on network/timeout failure', async () 
 
   const result = await client.analyze('Big Bet Sports');
 
-  assert.equal(result.hints, null);
-  assert.equal(result.status, null);
-  assert.match(result.error, /boom/);
+  expect(result.hints).toBeNull();
+  expect(result.status).toBeNull();
+  expect(result.error).toMatch(/boom/);
 });

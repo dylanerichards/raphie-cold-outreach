@@ -226,6 +226,132 @@ function renderHighlightBackdrop(backdrop, text, violations = []) {
   backdrop.innerHTML = html;
 }
 
+// The five required criteria, by key, that the server locates in the email.
+// Keys gate which classes we emit so a class attribute can never carry anything
+// but a known value.
+const RC_KEYS = new Set(['name', 'company', 'cta', 'automation', 'raphie']);
+
+// Maps each present criterion to the sentence that contains its first match, so
+// the annotation highlights a whole sentence rather than a single token. Returns
+// a Map of sentence index -> Set of criterion keys that sentence satisfies.
+// Sentence boundaries reuse splitSentences (the same split the length rule uses).
+function criteriaBySentence(text, annotations) {
+  const sentences = splitSentences(text);
+  const bySentence = new Map();
+  for (const a of annotations) {
+    if (!a.present || !a.range || !RC_KEYS.has(a.key)) continue;
+    const [start] = a.range;
+    const idx = sentences.findIndex((s) => start >= s.start && start < s.end);
+    if (idx === -1) continue;
+    if (!bySentence.has(idx)) bySentence.set(idx, new Set());
+    bySentence.get(idx).add(a.key);
+  }
+  return { sentences, bySentence };
+}
+
+// Wraps each criterion-bearing sentence in <mark class="rc-sentence"> tagged with
+// the space-separated criterion keys it satisfies (data-keys, read by the
+// spotlight CSS). Text between/around those sentences stays plain. Everything is
+// escaped; with no annotations this returns the plain escaped email.
+function paintSentences(text, annotations) {
+  const { sentences, bySentence } = criteriaBySentence(text, annotations);
+
+  // Per-character sentence id, set only for criterion-bearing sentences.
+  const sid = new Array(text.length).fill(-1);
+  sentences.forEach((s, idx) => {
+    if (!bySentence.has(idx)) return;
+    for (let k = s.start; k < s.end; k += 1) sid[k] = idx;
+  });
+
+  let html = '';
+  let i = 0;
+  while (i < text.length) {
+    const id = sid[i];
+    let j = i + 1;
+    while (j < text.length && sid[j] === id) j += 1;
+    const chunk = escapeHtml(text.slice(i, j));
+    if (id === -1) {
+      html += chunk;
+    } else {
+      const keys = [...RC_KEYS].filter((k) => bySentence.get(id).has(k));
+      // data-primary (the first criterion) drives the resting tint; data-keys
+      // (all of them) drives the spotlight and the chip links.
+      html += `<mark class="rc-sentence" data-primary="${keys[0]}" data-keys="${keys.join(' ')}">${chunk}</mark>`;
+    }
+    i = j;
+  }
+  return html;
+}
+
+// A row of color chips mapping each criterion to its highlight color. Present
+// chips carry data-key and are interactive (see wireAnnotationFocus); a
+// criterion the generator left out is shown muted with a "(not found)" note.
+function annotationLegend(annotations) {
+  const wrap = document.createElement('div');
+  wrap.className = 'mb-4 flex flex-wrap gap-x-3 gap-y-1.5';
+  for (const a of annotations) {
+    const chip = document.createElement('span');
+    chip.className = `rc-chip inline-flex items-center gap-1.5 text-xs ${
+      a.present ? 'text-ink' : 'rc-chip--missing text-muted'
+    }`;
+    if (a.present) chip.dataset.key = a.key;
+    const dot = document.createElement('span');
+    dot.className = `rc-dot rc-${a.key}`;
+    if (!a.present) dot.style.opacity = '0.35';
+    const label = document.createElement('span');
+    label.textContent = a.present ? a.label : `${a.label} (not found)`;
+    chip.append(dot, label);
+    wrap.appendChild(chip);
+  }
+  return wrap;
+}
+
+// Links the legend and the email in both directions:
+//  - hovering a criterion chip spotlights that criterion's sentence(s) (via
+//    data-focus on the email, read by CSS) and dims the rest; clicking a chip
+//    locks that spotlight until it (or another) is clicked again. mouseleave
+//    falls back to whatever is locked, or clears it.
+//  - hovering a sentence (its CSS :hover deepens its own tint) emphasizes every
+//    legend chip for the criteria that sentence satisfies, via is-linked.
+function wireAnnotationFocus(emailEl, legendEl) {
+  const chips = [...legendEl.querySelectorAll('.rc-chip[data-key]')];
+  const chipByKey = new Map(chips.map((c) => [c.dataset.key, c]));
+  let locked = null;
+
+  const apply = (key) => {
+    if (key) emailEl.dataset.focus = key;
+    else delete emailEl.dataset.focus;
+    for (const c of chips) c.classList.toggle('is-active', c.dataset.key === key);
+  };
+
+  for (const chip of chips) {
+    const key = chip.dataset.key;
+    chip.addEventListener('mouseenter', () => apply(key));
+    chip.addEventListener('mouseleave', () => apply(locked));
+    chip.addEventListener('click', () => {
+      locked = locked === key ? null : key;
+      apply(locked);
+    });
+  }
+
+  for (const mark of emailEl.querySelectorAll('mark.rc-sentence')) {
+    const keys = (mark.dataset.keys ?? '').split(' ').filter(Boolean);
+    const linked = keys.map((k) => chipByKey.get(k)).filter(Boolean);
+    mark.addEventListener('mouseenter', () => linked.forEach((c) => c.classList.add('is-linked')));
+    mark.addEventListener('mouseleave', () =>
+      linked.forEach((c) => c.classList.remove('is-linked')),
+    );
+    // Clicking a sentence locks the spotlight on it, mirroring a chip click.
+    // Each criterion maps to a single sentence, so locking the sentence's
+    // primary criterion spotlights exactly this sentence.
+    mark.addEventListener('click', () => {
+      const primary = mark.dataset.primary;
+      locked = locked === primary ? null : primary;
+      apply(locked);
+    });
+  }
+}
+
 function errorCard(message) {
   const el = card('<h2 class="mb-1 text-sm font-semibold text-fail">Something went wrong</h2>');
   const p = document.createElement('p');
@@ -339,11 +465,22 @@ function renderGenerate(data) {
         passed ? 'bg-pass/10 text-pass' : 'bg-fail/10 text-fail'
       }">${passed ? 'Passed all checks' : `${data.violations.length} issue${data.violations.length > 1 ? 's' : ''}`}</span>
     </div>
+    <div data-legend></div>
     <div class="relative">
       <button data-copy class="absolute right-0 top-0 rounded-md border border-line px-2 py-1 text-xs text-muted transition hover:bg-canvas">Copy</button>
       <div data-email class="max-w-[62ch] whitespace-pre-wrap pr-16 text-[15px] leading-relaxed"></div>
     </div>`);
-  $('[data-email]', emailCard).textContent = data.email;
+  const annotations = data.annotations ?? [];
+  const emailEl = $('[data-email]', emailCard);
+  // innerHTML is safe here: every text chunk is escaped by paintSentences and
+  // the only tags it emits are <mark class="rc-sentence"> with data-keys drawn
+  // from the known RC_KEYS set.
+  emailEl.innerHTML = paintSentences(data.email, annotations);
+  if (annotations.length) {
+    const legend = annotationLegend(annotations);
+    $('[data-legend]', emailCard).replaceWith(legend);
+    wireAnnotationFocus(emailEl, legend);
+  }
   $('[data-copy]', emailCard).addEventListener('click', async (e) => {
     await navigator.clipboard.writeText(data.email);
     e.target.textContent = 'Copied';

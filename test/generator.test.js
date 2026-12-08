@@ -1,5 +1,4 @@
-import { test } from 'node:test';
-import assert from 'node:assert/strict';
+import { test, expect } from '@jest/globals';
 
 import { EmailGenerator } from '../src/generator.js';
 
@@ -31,75 +30,75 @@ function messagesFor(args) {
 test('prompt encodes the recipient, company, and description', () => {
   const text = combinedText(messagesFor({ input }));
 
-  assert.match(text, /Alex Gould/);
-  assert.match(text, /Big Bet Sports/);
-  assert.match(text, /high withdrawal volume/);
+  expect(text).toMatch(/Alex Gould/);
+  expect(text).toMatch(/Big Bet Sports/);
+  expect(text).toMatch(/high withdrawal volume/);
 });
 
 test('prompt reflects the chosen tone', () => {
   const direct = combinedText(messagesFor({ input: { ...input, tone: 'direct' } }));
   const warm = combinedText(messagesFor({ input: { ...input, tone: 'warm' } }));
 
-  assert.match(direct, /direct/i);
-  assert.match(warm, /warm/i);
-  assert.notEqual(direct, warm);
+  expect(direct).toMatch(/direct/i);
+  expect(warm).toMatch(/warm/i);
+  expect(direct).not.toBe(warm);
 });
 
 test('prompt states the hard output constraints up front', () => {
   const text = combinedText(messagesFor({ input }));
 
-  assert.match(text, /em dash/i);
-  assert.match(text, /fantastic/i);
+  expect(text).toMatch(/em dash/i);
+  expect(text).toMatch(/fantastic/i);
 });
 
 test('prompt instructs signing as Raphie without placeholders', () => {
   const text = combinedText(messagesFor({ input }));
 
-  assert.match(text, /placeholder/i);
-  assert.match(text, /sign/i);
+  expect(text).toMatch(/placeholder/i);
+  expect(text).toMatch(/sign/i);
 });
 
 test('prompt uses a tone-specific sign-off', () => {
   const direct = combinedText(messagesFor({ input: { ...input, tone: 'direct' } }));
   const warm = combinedText(messagesFor({ input: { ...input, tone: 'warm' } }));
 
-  assert.match(direct, /"Best,"/);
-  assert.match(warm, /"Warm regards,"/);
-  assert.doesNotMatch(direct, /Warm regards/);
+  expect(direct).toMatch(/"Best,"/);
+  expect(warm).toMatch(/"Warm regards,"/);
+  expect(direct).not.toMatch(/Warm regards/);
 });
 
 test('prompt requires the mandatory email elements', () => {
   const text = combinedText(messagesFor({ input }));
 
   // Why the company's space is a candidate for automation.
-  assert.match(text, /automat/i);
+  expect(text).toMatch(/automat/i);
   // Raphie's value proposition.
-  assert.match(text, /Raphie/);
+  expect(text).toMatch(/Raphie/);
   // A suggestion to meet / hop on a call.
-  assert.match(text, /\bcall\b|meet/i);
+  expect(text).toMatch(/\bcall\b|meet/i);
 });
 
 test('folds in GTM hints when confidence is at/above the threshold', () => {
   const gtm = { ...highConfidenceGtm, confidence: EmailGenerator.CONFIDENCE_THRESHOLD };
   const text = combinedText(messagesFor({ input, gtm }));
 
-  assert.match(text, /igaming/);
-  assert.match(text, /high_volume/);
+  expect(text).toMatch(/igaming/);
+  expect(text).toMatch(/high_volume/);
 });
 
 test('ignores GTM hints when confidence is below the threshold', () => {
   const gtm = { ...highConfidenceGtm, confidence: EmailGenerator.CONFIDENCE_THRESHOLD - 0.01 };
   const text = combinedText(messagesFor({ input, gtm }));
 
-  assert.doesNotMatch(text, /igaming/);
-  assert.doesNotMatch(text, /high_volume/);
+  expect(text).not.toMatch(/igaming/);
+  expect(text).not.toMatch(/high_volume/);
 });
 
 test('tailors to an operator with player-facing support challenges', () => {
   const gtm = { ...highConfidenceGtm, companyType: 'operator' };
   const text = combinedText(messagesFor({ input, gtm }));
 
-  assert.match(text, /player/i);
+  expect(text).toMatch(/player/i);
 });
 
 test('tailors differently for a B2B platform than for an operator', () => {
@@ -110,8 +109,8 @@ test('tailors differently for a B2B platform than for an operator', () => {
     messagesFor({ input, gtm: { ...highConfidenceGtm, companyType: 'operator' } }),
   );
 
-  assert.match(platform, /client|integration/i);
-  assert.notEqual(platform, operator);
+  expect(platform).toMatch(/client|integration/i);
+  expect(platform).not.toBe(operator);
 });
 
 test('mentions wallet/crypto flows only when the company is crypto-related', () => {
@@ -128,15 +127,15 @@ test('mentions wallet/crypto flows only when the company is crypto-related', () 
     }),
   );
 
-  assert.match(crypto, /wallet|crypto/i);
-  assert.doesNotMatch(plain, /wallet|crypto/i);
+  expect(crypto).toMatch(/wallet|crypto/i);
+  expect(plain).not.toMatch(/wallet|crypto/i);
 });
 
 test('builds a valid prompt when no GTM hints are provided', () => {
   const text = combinedText(messagesFor({ input, gtm: null }));
 
-  assert.match(text, /Alex Gould/);
-  assert.doesNotMatch(text, /igaming/);
+  expect(text).toMatch(/Alex Gould/);
+  expect(text).not.toMatch(/igaming/);
 });
 
 // A client that returns scripted outputs in order (repeats the last one).
@@ -182,11 +181,11 @@ test('regenerates when a draft violates constraints and returns the first clean 
 
   const email = await generator.generate({ input });
 
-  assert.equal(email, CLEAN_EMAIL);
-  assert.equal(client.calls.length, 2);
+  expect(email).toBe(CLEAN_EMAIL);
+  expect(client.calls).toHaveLength(2);
   // The violation is fed back to the model on the retry.
   const retryPrompt = client.calls[1].messages.map((m) => m.content).join('\n');
-  assert.match(retryPrompt, /em dash|previous draft/i);
+  expect(retryPrompt).toMatch(/em dash|previous draft/i);
 });
 
 test('returns the last draft after exhausting regeneration attempts', async () => {
@@ -200,8 +199,8 @@ test('returns the last draft after exhausting regeneration attempts', async () =
 
   const email = await generator.generate({ input });
 
-  assert.equal(email, DIRTY_EMAIL);
-  assert.equal(client.calls.length, 2);
+  expect(email).toBe(DIRTY_EMAIL);
+  expect(client.calls).toHaveLength(2);
 });
 
 test('regenerates when a required element is missing', async () => {
@@ -213,10 +212,10 @@ test('regenerates when a required element is missing', async () => {
 
   const email = await generator.generate({ input });
 
-  assert.equal(email, complete);
-  assert.equal(client.calls.length, 2);
+  expect(email).toBe(complete);
+  expect(client.calls).toHaveLength(2);
   const retryPrompt = client.calls[1].messages.map((m) => m.content).join('\n');
-  assert.match(retryPrompt, /company|previous draft/i);
+  expect(retryPrompt).toMatch(/company|previous draft/i);
 });
 
 test('generate() returns the model output via the injected client', async () => {
@@ -240,8 +239,9 @@ test('generate() returns the model output via the injected client', async () => 
   });
   const email = await generator.generate({ input });
 
-  assert.equal(email, 'Hi Alex,\n\nGreat fit.\n\nRaphie');
-  assert.equal(calls.length, 1);
-  assert.equal(calls[0].model, 'test-model');
-  assert.ok(Array.isArray(calls[0].messages) && calls[0].messages.length > 0);
+  expect(email).toBe('Hi Alex,\n\nGreat fit.\n\nRaphie');
+  expect(calls).toHaveLength(1);
+  expect(calls[0].model).toBe('test-model');
+  expect(Array.isArray(calls[0].messages)).toBe(true);
+  expect(calls[0].messages.length).toBeGreaterThan(0);
 });

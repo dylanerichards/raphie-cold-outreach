@@ -10,7 +10,7 @@
   "scripts": {
     "start": "node src/index.js",
     "web": "node web/server.js",
-    "test": "node --test 'test/**/*.test.js'",
+    "test": "NODE_OPTIONS=--experimental-vm-modules jest",
     "lint": "eslint .",
     "format": "prettier --write .",
     "format:check": "prettier --check ."
@@ -36,6 +36,7 @@
     "eslint": "^10.16.0",
     "eslint-config-prettier": "^10.1.9",
     "globals": "^17.15.0",
+    "jest": "^30.5.2",
     "prettier": "^3.10.2"
   }
 }

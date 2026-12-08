@@ -1,5 +1,4 @@
-import { test } from 'node:test';
-import assert from 'node:assert/strict';
+import { test, expect } from '@jest/globals';
 
 import { InputCollector } from '../src/cli.js';
 
@@ -19,7 +18,7 @@ test('collects recipient, company, description, and tone', async () => {
 
   const result = await new InputCollector({ ask, selectTone }).collect();
 
-  assert.deepEqual(result, {
+  expect(result).toEqual({
     name: 'Alex Gould',
     company: 'Big Bet Sports',
     description: 'A sportsbook operator with high withdrawal volume',
@@ -33,10 +32,10 @@ test('trims surrounding whitespace from the text fields', async () => {
 
   const result = await new InputCollector({ ask, selectTone }).collect();
 
-  assert.equal(result.name, 'Alex Gould');
-  assert.equal(result.company, 'Big Bet Sports');
-  assert.equal(result.description, 'A sportsbook operator');
-  assert.equal(result.tone, 'warm');
+  expect(result.name).toBe('Alex Gould');
+  expect(result.company).toBe('Big Bet Sports');
+  expect(result.description).toBe('A sportsbook operator');
+  expect(result.tone).toBe('warm');
 });
 
 test('offers "direct" and "warm" as the tone choices', async () => {
@@ -50,9 +49,6 @@ test('offers "direct" and "warm" as the tone choices', async () => {
 
   const result = await new InputCollector({ ask, selectTone }).collect();
 
-  assert.equal(result.tone, 'warm');
-  assert.deepEqual(
-    seenChoices.map((c) => c.value),
-    ['direct', 'warm'],
-  );
+  expect(result.tone).toBe('warm');
+  expect(seenChoices.map((c) => c.value)).toEqual(['direct', 'warm']);
 });

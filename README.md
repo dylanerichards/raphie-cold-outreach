@@ -312,10 +312,12 @@ if (!/\bautomat/i.test(text)) {
 npm test
 ```
 
-Uses the Node built-in test runner (no extra dependencies). Because every
-collaborator is injected, the tests drive the real logic against fakes. For
-example, a scripted OpenAI client lets the regeneration loop be tested without
-the network:
+Runs the suite with [Jest](https://jestjs.io/). The project is ESM
+(`"type": "module"`), so the tests run as native ES modules under
+`node --experimental-vm-modules` (wired into the `test` script), which means
+Jest needs no Babel transform. Because every collaborator is injected, the tests
+drive the real logic against fakes. For example, a scripted OpenAI client lets
+the regeneration loop be tested without the network:
 
 ```js
 // test/generator.test.js
@@ -324,10 +326,12 @@ const generator = new EmailGenerator({ client, model: 'm', maxAttempts: 3 });
 
 const email = await generator.generate({ input });
 
-assert.equal(email, CLEAN_EMAIL);
-assert.equal(client.calls.length, 2); // regenerated once
+expect(email).toBe(CLEAN_EMAIL);
+expect(client.calls).toHaveLength(2); // regenerated once
 // the violation is fed back to the model on the retry
-assert.match(client.calls[1].messages.map((m) => m.content).join('\n'), /em dash|previous draft/i);
+expect(client.calls[1].messages.map((m) => m.content).join('\n')).toMatch(
+  /em dash|previous draft/i,
+);
 ```
 
 The prompt builder, constraint validator, GTM client, and regeneration loop are
