@@ -366,3 +366,17 @@ by feeding hand-built hint payloads straight to the generator.
   and edge punctuation beyond the current line/punctuation split).
 - **Config surface**: make the confidence threshold, model, and retry policy
   env-configurable, and cache GTM responses per company name.
+
+## Bonus (talking points — not for evaluation)
+
+The final commit is prefixed `BONUS:` in the git log. Everything in it was added
+for discussion during the interview and is **not meant to be part of the graded
+submission** — please evaluate the core work (the CLI, generator, and the
+constraint / required-content checks) and treat the bonus commit as extras:
+
+- **Test-runner migration** — moving the suite from the Node built-in test runner
+  to Jest. A tooling choice worth discussing, orthogonal to the challenge itself.
+- **Interactive annotation UI** — the web console's generated-email view highlights
+  each required criterion at the sentence level, with an interactive legend:
+  hovering a sentence or a legend chip spotlights the matching criterion, and
+  clicking locks it.
