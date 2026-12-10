@@ -23,7 +23,7 @@ export default [
     },
   },
   {
-    files: ['web/app.js'],
+    files: ['web/app.js', 'web/terminal.js'],
     languageOptions: {
       ecmaVersion: 2023,
       sourceType: 'script',

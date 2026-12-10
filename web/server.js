@@ -19,7 +19,10 @@ import { RequiredContent } from '../src/required-content.js';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const PORT = Number(process.env.PORT) || 4317;
-const HOST = '127.0.0.1';
+// Localhost by default (keeps the API key on the machine). A hosted deploy
+// (e.g. Heroku) sets HOST=0.0.0.0 so the dyno can accept external traffic; the
+// terminal mock it serves there is fully client-side and needs no key.
+const HOST = process.env.HOST || '127.0.0.1';
 
 const gtmClient = new GtmClient();
 const constraints = new EmailConstraints();
@@ -29,6 +32,9 @@ const generator = new EmailGenerator({ constraints, requiredContent });
 const STATIC = {
   '/': { file: 'index.html', type: 'text/html; charset=utf-8' },
   '/app.js': { file: 'app.js', type: 'text/javascript; charset=utf-8' },
+  // Solarized terminal mock of the CLI — pure front end, no backend calls.
+  '/terminal': { file: 'terminal.html', type: 'text/html; charset=utf-8' },
+  '/terminal.js': { file: 'terminal.js', type: 'text/javascript; charset=utf-8' },
 };
 
 function sendJson(res, status, body) {

@@ -1,0 +1,15 @@
+{
+  "name": "raphie-cold-outreach",
+  "description": "Local pipeline console plus a Solarized terminal mock of the Raphie cold-outreach CLI.",
+  "repository": "https://github.com/career-ops-hq/career-ops",
+  "keywords": ["node", "cli", "cold-outreach", "demo"],
+  "env": {
+    "HOST": {
+      "description": "Interface to bind. Heroku needs 0.0.0.0; local dev defaults to 127.0.0.1.",
+      "value": "0.0.0.0"
+    }
+  },
+  "formation": {
+    "web": { "quantity": 1, "size": "basic" }
+  }
+}
