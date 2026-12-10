@@ -18,8 +18,9 @@
   const isTouch = window.matchMedia && window.matchMedia('(pointer: coarse)').matches;
   if (isTouch) document.body.classList.add('touch');
 
+  // Defer focus past the click's default action, which would otherwise clear it.
   document.getElementById('win').addEventListener('mousedown', () => {
-    if (window.getSelection().toString() === '') focusInput();
+    if (window.getSelection().toString() === '') setTimeout(focusInput, 0);
   });
   // Keep focus on the overlay as the session advances (new prompts).
   if (isTouch) {
@@ -99,6 +100,78 @@
     });
   }
 
+  // Arrow-key select, mirroring the inquirer `select` the CLI uses for Tone.
+  // Desktop: Up/Down (or k/j) + Enter. Touch: tap an option (the keyboard
+  // overlay is disabled for the duration so taps reach the rows).
+  function select(message, choices) {
+    return new Promise((resolve) => {
+      let idx = 0;
+      const header = line(['q', '? '], ['q', message], ['q-hint', ' (Use arrow keys)']);
+      const opts = choices.map(() => line());
+      const touch = document.body.classList.contains('touch');
+
+      const render = () => {
+        choices.forEach((c, i) => {
+          opts[i].textContent = '';
+          const pointer = document.createElement('span');
+          pointer.className = i === idx ? 'accent' : 'dim';
+          pointer.textContent = i === idx ? '❯ ' : '  ';
+          const label = document.createElement('span');
+          label.className = i === idx ? 'accent' : 'info';
+          label.textContent = c.name;
+          opts[i].append(pointer, label);
+        });
+        scrollDown();
+      };
+
+      const choose = (i) => {
+        stdin.removeEventListener('keydown', onKey);
+        opts.forEach((el) => el.remove());
+        header.textContent = '';
+        header.append(
+          Object.assign(document.createElement('span'), {
+            className: 'q',
+            textContent: '? ' + message + ' ',
+          }),
+          Object.assign(document.createElement('span'), {
+            className: 'accent',
+            textContent: choices[i].name,
+          }),
+        );
+        stdin.style.pointerEvents = '';
+        resolve(choices[i].value);
+      };
+
+      const onKey = (e) => {
+        if (e.key === 'ArrowUp' || e.key === 'k') {
+          e.preventDefault();
+          idx = (idx - 1 + choices.length) % choices.length;
+          render();
+        } else if (e.key === 'ArrowDown' || e.key === 'j') {
+          e.preventDefault();
+          idx = (idx + 1) % choices.length;
+          render();
+        } else if (e.key === 'Enter') {
+          e.preventDefault();
+          choose(idx);
+        }
+      };
+
+      render();
+      if (touch) {
+        stdin.style.pointerEvents = 'none';
+        stdin.blur();
+        opts.forEach((el, i) => {
+          el.style.cursor = 'pointer';
+          el.addEventListener('click', () => choose(i));
+        });
+      } else {
+        focusInput();
+      }
+      stdin.addEventListener('keydown', onKey);
+    });
+  }
+
   // POST JSON to a local endpoint; throw with the server's error message on !ok.
   async function postJSON(url, body) {
     const res = await fetch(url, {
@@ -141,8 +214,6 @@
     return value;
   }
 
-  const SIGNOFFS = new Set(['Best,', 'Warm regards,', 'Raphie']);
-
   async function finishAndLoop() {
     line(['prompt-sym', '➜'], ['path', '  raphie-cold-outreach'], ['cmd', ' '], ['dim', '❯ ']);
     line(['dim', 'Press Enter to run it again.']);
@@ -167,35 +238,30 @@
     blank();
     await sleep(200);
 
-    const name = await ask('Recipient’s name:');
+    const name = await ask("Recipient's name:");
     const company = await ask('Company name:');
     const description = await ask('Short company description:');
-    let tone = (await ask('Tone', '(direct/warm)')).toLowerCase();
-    if (tone !== 'warm') tone = 'direct';
+    const tone = await select('Tone', [
+      { name: 'Direct', value: 'direct' },
+      { name: 'Warm', value: 'warm' },
+    ]);
 
     // Phase 1 — real GTM lookup.
     blank();
     line(['info', 'Looking up go-to-market hints...']);
     try {
-      const gtm = await withSpinner(
-        'contacting helper endpoint',
-        postJSON('/api/gtm', { name: company }),
-      );
+      const gtm = await withSpinner('', postJSON('/api/gtm', { name: company }));
       if (gtm.hints) {
-        const c = gtm.hints.confidence;
-        line(
-          ['ok', 'Hints retrieved.'],
-          typeof c === 'number'
-            ? ['dim', `  (confidence ${c.toFixed(2)}, threshold ${gtm.confidenceThreshold})`]
-            : null,
-        );
+        line(['info', 'Hints retrieved.']);
       } else {
         const d = gtm.diagnostics || {};
-        const status = d.status ? `HTTP ${d.status}` : 'no response';
-        line(['warn', `No hints available (${status}) — continuing without them.`]);
+        const reason = d.error
+          ? ` (${d.status ? `HTTP ${d.status}` : 'no response'}: ${d.error})`
+          : '';
+        line(['info', `No hints available${reason} — continuing without them.`]);
       }
-    } catch (e) {
-      line(['warn', `GTM lookup failed (${e.message}) — continuing without hints.`]);
+    } catch {
+      line(['info', 'No hints available — continuing without them.']);
     }
 
     // Phase 2 — real generation + checks.
@@ -203,10 +269,7 @@
     line(['info', 'Generating email...']);
     let gen;
     try {
-      gen = await withSpinner(
-        'calling the model',
-        postJSON('/api/generate', { name, company, description, tone }),
-      );
+      gen = await withSpinner('', postJSON('/api/generate', { name, company, description, tone }));
     } catch (e) {
       blank();
       line(['bad', '✗ ' + e.message]);
@@ -221,23 +284,17 @@
     line(['divider', '----- EMAIL -----']);
     blank();
     for (const row of gen.email.split('\n')) {
-      line([SIGNOFFS.has(row.trim()) ? 'email sig' : 'email', row]);
-      await sleep(55);
+      line(['email', row]);
+      await sleep(45);
     }
     blank();
     line(['divider', '-----------------']);
-    blank();
 
     const violations = gen.violations || [];
-    if (violations.length === 0) {
-      line(['rule', ' PASS '], ['ok', '  Clean on every output rule and required element.']);
-    } else {
-      line(['rule fail', ' FAIL '], ['bad', `  ${violations.length} issue(s).`]);
-      for (const v of violations) line(['bad', '  ✗ ' + v]);
-    }
-    blank();
-    for (const a of gen.annotations || []) {
-      line([a.present ? 'ok' : 'bad', (a.present ? '✓' : '✗') + ' '], ['dim', a.label]);
+    if (violations.length > 0) {
+      blank();
+      line(['warn', 'Warning: the email still breaks some output rules after regeneration:']);
+      for (const v of violations) line(['warn', '  - ' + v]);
     }
     blank();
     return finishAndLoop();
