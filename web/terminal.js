@@ -1,21 +1,32 @@
-// Front-end mock of the Raphie cold-outreach CLI, styled Solarized Dark.
+// Terminal front end for the Raphie cold-outreach CLI, styled Solarized Dark.
 //
-// This is a *simulation* for the hosted demo: there is no backend call and no
-// API key. It reproduces the real CLI session (the four prompts, the live GTM
-// 503 fallback, a generated email, the output checks) entirely in the browser.
-// The generator is a template; the checks below are a faithful browser port of
-// src/constraints.js and src/required-content.js, so the pass/fail you see is
-// the real rule logic running on the mock email.
+// Fully wired: it POSTs to the same /api/gtm and /api/generate endpoints the web
+// console uses, so the GTM lookup, the generated email, and the output checks
+// are all produced by the real server-side pipeline (GtmClient, EmailGenerator,
+// EmailConstraints, RequiredContent). No pipeline logic is duplicated here; this
+// file only reads input and renders the terminal session.
 
 (function () {
   const screen = document.getElementById('screen');
   const stdin = document.getElementById('stdin');
 
   const focusInput = () => stdin.focus({ preventScroll: true });
+
+  // On touch devices the on-screen keyboard only opens from a real tap on a
+  // focusable element, so we overlay a transparent full-size input (see CSS) and
+  // let the tap focus it natively. On desktop we keep programmatic focus.
+  const isTouch = window.matchMedia && window.matchMedia('(pointer: coarse)').matches;
+  if (isTouch) document.body.classList.add('touch');
+
   document.getElementById('win').addEventListener('mousedown', () => {
-    // Let people select text; only grab focus on a plain click.
-    if (window.getSelection().toString() === '') setTimeout(focusInput, 0);
+    if (window.getSelection().toString() === '') focusInput();
   });
+  // Keep focus on the overlay as the session advances (new prompts).
+  if (isTouch) {
+    document
+      .getElementById('win')
+      .addEventListener('touchend', () => focusInput(), { passive: true });
+  }
 
   const scrollDown = () => {
     screen.scrollTop = screen.scrollHeight;
@@ -88,106 +99,55 @@
     });
   }
 
-  // ---- faithful browser port of the real validators ----
-
-  function sentences(text) {
-    return text
-      .split(/\n+/)
-      .flatMap((l) => l.split(/(?<=[.!?])\s+/))
-      .map((s) => s.trim())
-      .filter(Boolean);
-  }
-  function firstWord(s) {
-    const m = s.match(/[A-Za-z']+/);
-    return m ? m[0].toLowerCase() : null;
-  }
-  const BANS = ['furthermore', 'additionally'];
-  function constraintViolations(text) {
-    const out = [];
-    const ss = sentences(text);
-    if (text.includes('—')) out.push('Contains an em dash.');
-    if (/\bfantastic\b/i.test(text)) out.push('Contains the banned word "fantastic".');
-    const bangs = (text.match(/!/g) || []).length;
-    if (bangs > 1) out.push(`Contains ${bangs} exclamation marks; use at most 1.`);
-    for (const s of ss) {
-      const fw = firstWord(s);
-      if (fw && BANS.includes(fw)) out.push(`A sentence starts with "${fw}".`);
-      const wc = s.split(/\s+/).filter(Boolean).length;
-      if (wc > 30) out.push(`A sentence is ${wc} words long (max 30).`);
-    }
-    for (let i = 1; i < ss.length; i++) {
-      if (firstWord(ss[i - 1]) && firstWord(ss[i - 1]) === firstWord(ss[i]))
-        out.push(`Two consecutive sentences start with "${firstWord(ss[i])}".`);
-    }
-    return out;
-  }
-  function requiredChecks(text, name, company) {
-    const first = (name || '').trim().split(/\s+/)[0];
-    const token = (company || '').trim().split(/\s+/)[0];
-    return [
-      ['Recipient name', !!first && new RegExp('\\b' + first, 'i').test(text)],
-      [
-        'Company',
-        !!company &&
-          (text.toLowerCase().includes(company.toLowerCase()) ||
-            (token.length >= 3 && new RegExp('\\b' + token, 'i').test(text))),
-      ],
-      [
-        'Call to action',
-        /\b(call|chat|meet|meeting|conversation|connect|talk|sync|minutes)\b/i.test(text),
-      ],
-      ['Automation value', /\bautomat/i.test(text)],
-      ['Raphie', /raphie/i.test(text)],
-    ];
+  // POST JSON to a local endpoint; throw with the server's error message on !ok.
+  async function postJSON(url, body) {
+    const res = await fetch(url, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+    const data = await res.json().catch(() => ({ error: 'Unreadable server response.' }));
+    if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+    return data;
   }
 
-  // ---- the mock generator (a template, kept within the output rules) ----
-
-  function generateEmail({ name, company, description, tone }) {
-    const first = (name || '').trim().split(/\s+/)[0] || 'there';
-    const co = company || 'your team';
-    // Use the whole description when it's short enough to keep the sentence
-    // under the 30-word rule; otherwise a generic phrase, never a mid-phrase cut.
-    const descWords = (description || '').trim().split(/\s+/).filter(Boolean);
-    const descPhrase =
-      descWords.length === 0
-        ? 'player support'
-        : descWords.length <= 16
-          ? description.trim()
-          : 'the day-to-day support load';
-    const opener =
-      tone === 'warm'
-        ? `I have been following ${co} for a while and really like what you are building.`
-        : `I have been reading about ${co} lately.`;
-    const signoff = tone === 'warm' ? 'Warm regards,' : 'Best,';
-    return [
-      `Hi ${first},`,
-      '',
-      opener,
-      `Teams buried in ${descPhrase} tend to field the same questions on repeat.`,
-      'That steady queue is exactly what Raphie was built to automate.',
-      '',
-      'Most of the teams we work with cut response time before they ever add headcount.',
-      'If that sounds useful, I would love to show you a quick win.',
-      '',
-      'Could we grab fifteen minutes this week for a short call?',
-      '',
-      signoff,
-      'Raphie',
-    ].join('\n');
-  }
-
-  async function spinner(label, ms) {
-    const frames = ['⠋', '⠙', '⠹', '⠸', '⠼', '⠴', '⠦', '⠧', '⠇', '⠏'];
+  // Animate a braille spinner next to a label until `promise` settles.
+  const FRAMES = ['⠋', '⠙', '⠹', '⠸', '⠼', '⠴', '⠦', '⠧', '⠇', '⠏'];
+  async function withSpinner(label, promise) {
     const el = line(['accent', ''], ['info', ' ' + label]);
     const sp = el.firstChild;
-    const end = Date.now() + ms;
+    let settled = false;
+    let value;
+    let error;
+    promise
+      .then(
+        (v) => {
+          value = v;
+        },
+        (e) => {
+          error = e;
+        },
+      )
+      .finally(() => {
+        settled = true;
+      });
     let i = 0;
-    while (Date.now() < end) {
-      sp.textContent = frames[i++ % frames.length];
-      await sleep(70);
+    while (!settled) {
+      sp.textContent = FRAMES[i++ % FRAMES.length];
+      await sleep(80);
     }
     el.remove();
+    if (error) throw error;
+    return value;
+  }
+
+  const SIGNOFFS = new Set(['Best,', 'Warm regards,', 'Raphie']);
+
+  async function finishAndLoop() {
+    line(['prompt-sym', '➜'], ['path', '  raphie-cold-outreach'], ['cmd', ' '], ['dim', '❯ ']);
+    line(['dim', 'Press Enter to run it again.']);
+    await ask('');
+    run();
   }
 
   async function run() {
@@ -205,7 +165,7 @@
     line(['dim', '> raphie-cold-outreach@1.0.0 start']);
     line(['dim', '> node src/index.js']);
     blank();
-    await sleep(250);
+    await sleep(200);
 
     const name = await ask('Recipient’s name:');
     const company = await ask('Company name:');
@@ -213,53 +173,74 @@
     let tone = (await ask('Tone', '(direct/warm)')).toLowerCase();
     if (tone !== 'warm') tone = 'direct';
 
+    // Phase 1 — real GTM lookup.
     blank();
     line(['info', 'Looking up go-to-market hints...']);
-    await spinner('contacting helper endpoint', 1600);
-    line([
-      'warn',
-      'No hints available (HTTP 503: upstream model retired) — continuing without them.',
-    ]);
+    try {
+      const gtm = await withSpinner(
+        'contacting helper endpoint',
+        postJSON('/api/gtm', { name: company }),
+      );
+      if (gtm.hints) {
+        const c = gtm.hints.confidence;
+        line(
+          ['ok', 'Hints retrieved.'],
+          typeof c === 'number'
+            ? ['dim', `  (confidence ${c.toFixed(2)}, threshold ${gtm.confidenceThreshold})`]
+            : null,
+        );
+      } else {
+        const d = gtm.diagnostics || {};
+        const status = d.status ? `HTTP ${d.status}` : 'no response';
+        line(['warn', `No hints available (${status}) — continuing without them.`]);
+      }
+    } catch (e) {
+      line(['warn', `GTM lookup failed (${e.message}) — continuing without hints.`]);
+    }
+
+    // Phase 2 — real generation + checks.
     blank();
     line(['info', 'Generating email...']);
-    await spinner('calling the model', 1700);
+    let gen;
+    try {
+      gen = await withSpinner(
+        'calling the model',
+        postJSON('/api/generate', { name, company, description, tone }),
+      );
+    } catch (e) {
+      blank();
+      line(['bad', '✗ ' + e.message]);
+      if (/OPENAI_API_KEY/i.test(e.message)) {
+        line(['dim', 'The server has no OpenAI key set. Add OPENAI_API_KEY and retry.']);
+      }
+      blank();
+      return finishAndLoop();
+    }
+
     blank();
-
-    const input = { name, company, description, tone };
-    const email = generateEmail(input);
-
     line(['divider', '----- EMAIL -----']);
     blank();
-    for (const row of email.split('\n')) {
-      const cls =
-        row === 'Best,' || row === 'Warm regards,' || row === 'Raphie' ? 'email sig' : 'email';
-      line([cls, row]);
+    for (const row of gen.email.split('\n')) {
+      line([SIGNOFFS.has(row.trim()) ? 'email sig' : 'email', row]);
       await sleep(55);
     }
     blank();
     line(['divider', '-----------------']);
     blank();
 
-    const violations = constraintViolations(email);
-    const required = requiredChecks(email, name, company);
-    const passed = violations.length === 0 && required.every(([, ok]) => ok);
-
-    await sleep(200);
-    if (passed) {
+    const violations = gen.violations || [];
+    if (violations.length === 0) {
       line(['rule', ' PASS '], ['ok', '  Clean on every output rule and required element.']);
     } else {
-      line(['rule fail', ' FAIL '], ['bad', `  ${violations.length} rule issue(s).`]);
+      line(['rule fail', ' FAIL '], ['bad', `  ${violations.length} issue(s).`]);
       for (const v of violations) line(['bad', '  ✗ ' + v]);
     }
     blank();
-    for (const [label, ok] of required) {
-      line([ok ? 'ok' : 'bad', (ok ? '✓' : '✗') + ' '], ['dim', label]);
+    for (const a of gen.annotations || []) {
+      line([a.present ? 'ok' : 'bad', (a.present ? '✓' : '✗') + ' '], ['dim', a.label]);
     }
     blank();
-    line(['prompt-sym', '➜'], ['path', '  raphie-cold-outreach'], ['cmd', ' '], ['dim', '❯ ']);
-    line(['dim', 'Press Enter to run it again.']);
-    await ask('');
-    run();
+    return finishAndLoop();
   }
 
   run();

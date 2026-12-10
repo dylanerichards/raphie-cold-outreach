@@ -48,6 +48,7 @@
         padding: clamp(8px, 3vw, 40px);
       }
       .win {
+        position: relative;
         width: min(880px, 100%);
         height: min(620px, 88vh);
         display: flex;
@@ -195,12 +196,42 @@
           opacity: 0;
         }
       }
-      .hidden-input {
+      /* Desktop: the input sits off-screen and we focus it programmatically. */
+      #stdin {
         position: absolute;
         left: -9999px;
+        top: 0;
         width: 1px;
         height: 1px;
         opacity: 0;
+        font-size: 16px; /* 16px keeps iOS from zooming on focus */
+        border: 0;
+        background: transparent;
+      }
+      /* Touch: overlay a transparent, full-size input over the screen so a real
+         tap focuses it natively and raises the on-screen keyboard. */
+      body.touch #stdin {
+        left: 0;
+        top: auto;
+        inset: 44px 0 34px 0;
+        width: 100%;
+        height: auto;
+        opacity: 0;
+        caret-color: transparent;
+        color: transparent;
+        -webkit-text-fill-color: transparent;
+        resize: none;
+        z-index: 5;
+      }
+      .badge.live {
+        background: var(--green);
+      }
+      .tap-hint {
+        display: none;
+      }
+      body.touch .tap-hint {
+        display: inline;
+        color: var(--cyan);
       }
       .hint-bar {
         flex: none;
@@ -226,18 +257,23 @@
       <div class="titlebar">
         <span class="dot r"></span><span class="dot y"></span><span class="dot g"></span>
         <span class="title"><b>raphie</b>@production — node src/index.js</span>
-        <span class="badge">MOCK</span>
+        <span class="badge live">LIVE</span>
       </div>
       <div class="screen" id="screen" tabindex="0"></div>
       <div class="hint-bar">
-        <span>Solarized Dark · front-end mock of the CLI — no API calls</span>
+        <span
+          >Solarized Dark · wired to the live pipeline (OpenAI + GTM helper)
+          <span class="tap-hint">· tap to type</span></span
+        >
         <span><a href="/">← full web console</a></span>
       </div>
       <input
-        class="hidden-input"
         id="stdin"
+        type="text"
+        inputmode="text"
         autocomplete="off"
         autocapitalize="off"
+        autocorrect="off"
         spellcheck="false"
       />
     </div>
