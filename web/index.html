@@ -6,37 +6,168 @@
     <title>Raphie · Outreach Console</title>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <!-- Client Documentation Hub Design System type: Archivo (neo-grotesque) + IBM Plex Mono. -->
     <link
-      href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap"
+      href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600;700;800;900&family=IBM+Plex+Mono:wght@400;500;600&display=swap"
       rel="stylesheet"
     />
     <script src="https://cdn.tailwindcss.com"></script>
     <script>
+      // Tailwind theme remapped onto the design system's tokens so the utility
+      // classes already in the markup (and emitted by app.js) inherit the
+      // editorial palette and square geometry with no per-element changes.
       tailwind.config = {
         theme: {
           extend: {
             colors: {
-              ink: '#111418',
-              muted: '#667085',
-              line: '#E4E7EC',
-              canvas: '#F6F7F9',
-              accent: { DEFAULT: '#0B7285', soft: '#E6F3F4', ink: '#075260' },
-              pass: '#067647',
-              fail: '#B42318',
-              warn: '#B54708',
+              ink: '#0B0B0B', // fg-1 / black
+              muted: '#5E5E5A', // fg-2 / grey-600
+              line: '#D5D5D0', // border / grey-200
+              canvas: '#F4F4F1', // surface-sunken / paper
+              accent: { DEFAULT: '#E4002B', soft: '#FDEAEC', ink: '#B5001F' }, // signal red
+              pass: '#007A45', // green-600
+              fail: '#B5001F', // red-600
+              warn: '#7A5200', // amber status fg
             },
             fontFamily: {
-              sans: ['Figtree', 'system-ui', 'sans-serif'],
-              mono: ['"JetBrains Mono"', 'ui-monospace', 'monospace'],
+              sans: ['Archivo', '"Helvetica Neue"', 'Helvetica', 'Arial', 'sans-serif'],
+              mono: ['"IBM Plex Mono"', 'ui-monospace', 'Menlo', 'monospace'],
+            },
+            // The design system has no radius — everything is square.
+            borderRadius: {
+              none: '0', sm: '0', DEFAULT: '0', md: '0', lg: '0',
+              xl: '0', '2xl': '0', '3xl': '0', full: '0',
             },
           },
         },
       };
     </script>
     <style>
-      body { font-family: 'Figtree', system-ui, sans-serif; }
+      /* ---- Design system tokens (Client Documentation Hub) ---- */
+      :root {
+        /* base — neutrals */
+        --white: #ffffff; --paper: #f4f4f1;
+        --grey-100: #eaeae6; --grey-200: #d5d5d0; --grey-400: #9b9b96;
+        --grey-600: #5e5e5a; --grey-800: #2b2b29; --black: #0b0b0b;
+        /* base — signal */
+        --red-50: #fdeaec; --red-500: #e4002b; --red-600: #b5001f;
+        --blue-50: #e8eef9; --blue-600: #0046b8;
+        --green-50: #e6f3ec; --green-600: #007a45;
+        --amber-50: #fef5dc; --amber-500: #f2aa00;
+        /* semantic */
+        --bg: var(--white); --surface: var(--white); --surface-sunken: var(--paper);
+        --fg-1: var(--black); --fg-2: var(--grey-600); --fg-3: var(--grey-400);
+        --fg-inverse: var(--white);
+        --border: var(--grey-200); --border-strong: var(--black);
+        --accent: var(--red-500); --accent-hover: var(--red-600); --accent-soft: var(--red-50);
+        --on-accent: #ffffff; --focus: var(--red-500);
+        --status-success-fg: var(--green-600); --status-success-soft: var(--green-50);
+        --status-warning-fg: #7a5200; --status-warning-soft: var(--amber-50);
+        --status-info-fg: var(--blue-600); --status-info-soft: var(--blue-50);
+        --status-danger-fg: var(--red-600); --status-danger-soft: var(--red-50);
+        /* type + motion */
+        --font-sans: 'Archivo', 'Helvetica Neue', Helvetica, Arial, sans-serif;
+        --font-mono: 'IBM Plex Mono', ui-monospace, Menlo, monospace;
+        --tracking-caps: 0.08em;
+        --dur-fast: 120ms; --ease-standard: cubic-bezier(0.2, 0, 0, 1);
+      }
+      /* Dark mode ships with the system (opt in via <html data-theme="dark">). */
+      [data-theme='dark'] {
+        color-scheme: dark;
+        --white: #0b0b0b; --paper: #171716;
+        --grey-100: #20201e; --grey-200: #343432; --grey-400: #6f6f6b;
+        --grey-600: #a6a6a1; --grey-800: #dcdcd7; --black: #f4f4f1;
+        --red-50: #3a0a12; --red-500: #ff2e4d; --red-600: #e4002b;
+        --blue-50: #0f1d38; --blue-600: #7aa7ff;
+        --green-50: #0c2a1b; --green-600: #45d68c;
+        --amber-50: #2e2408; --amber-500: #f2aa00;
+        --status-success-fg: #45d68c; --status-warning-fg: #f2c14e;
+        --status-info-fg: #7aa7ff; --status-danger-fg: #ff6b80;
+        --on-accent: #ffffff;
+      }
+
+      /* ---- Base ---- */
+      html { -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility; }
+      body { font-family: var(--font-sans); font-feature-settings: 'tnum' 1; }
+      ::selection { background: var(--black); color: var(--white); }
+      :focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+
+      /* Panel visibility (functional — toggled by app.js via .is-active). */
       [data-panel-body] { display: none; }
       [data-panel-body].is-active { display: block; }
+
+      /* ---- Component classes (mirrors components.css) ---- */
+      .nav-item {
+        display: flex; width: 100%; flex-direction: column; align-items: flex-start;
+        gap: 2px; border-left: 2px solid transparent; padding: 10px 12px;
+        text-align: left; font-size: 13px; font-weight: 700; color: var(--fg-1);
+        text-decoration: none; cursor: pointer;
+        transition: background-color var(--dur-fast) var(--ease-standard), border-color var(--dur-fast) var(--ease-standard);
+      }
+      .nav-item > span:last-child { font-weight: 500; }
+      .nav-item:hover { background: var(--surface-sunken); }
+      .nav-item.is-active { border-left-color: var(--accent); background: var(--accent-soft); color: var(--fg-1); }
+
+      /* Form labels: uppercase, tracked, bold — the system's label role. */
+      form[data-form] label,
+      .form-label {
+        font-size: 12px !important; font-weight: 700 !important;
+        letter-spacing: var(--tracking-caps); text-transform: uppercase; color: var(--fg-1);
+      }
+
+      /* Inputs: sunken paper field with a 2px underline that reddens on focus. */
+      .field {
+        width: 100%; background: var(--surface-sunken); border: 0;
+        border-bottom: 1px solid var(--grey-400); padding: 11px 12px;
+        font-family: var(--font-sans); font-size: 14px; color: var(--fg-1); outline: none;
+        transition: background-color var(--dur-fast) var(--ease-standard), border-color var(--dur-fast) var(--ease-standard), box-shadow var(--dur-fast) var(--ease-standard);
+      }
+      .field::placeholder { color: var(--fg-3); }
+      .field:hover { background: var(--grey-100); }
+      .field:focus { border-bottom-color: var(--accent); background: var(--surface); box-shadow: 0 1px 0 0 var(--accent); }
+      textarea.field { resize: vertical; }
+
+      /* Tone segmented control. */
+      .tone-group { border: 1px solid var(--grey-400) !important; padding: 0 !important; }
+      .tone-btn {
+        padding: 8px 20px; font-size: 13px; font-weight: 700; color: var(--fg-2);
+        background: transparent; border: 0; cursor: pointer;
+        transition: background-color var(--dur-fast) var(--ease-standard), color var(--dur-fast) var(--ease-standard);
+      }
+      .tone-btn:hover { color: var(--fg-1); }
+      .tone-btn.is-active { background: var(--fg-1); color: var(--surface); }
+
+      /* Primary button: black, reverses to red on hover. */
+      .btn-primary {
+        display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+        height: 44px; padding: 0 20px; background: var(--fg-1); color: var(--surface);
+        border: 1px solid var(--fg-1); font-family: var(--font-sans); font-size: 15px;
+        font-weight: 700; cursor: pointer;
+        transition: background-color var(--dur-fast) var(--ease-standard), border-color var(--dur-fast) var(--ease-standard), color var(--dur-fast) var(--ease-standard);
+      }
+      .btn-primary:hover { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+      .btn-primary:active { background: var(--accent-hover); border-color: var(--accent-hover); }
+      .btn-primary:disabled { background: var(--grey-100); border-color: var(--grey-100); color: var(--grey-400); cursor: not-allowed; }
+
+      .btn-secondary {
+        display: inline-flex; align-items: center; gap: 6px; padding: 8px 14px;
+        background: transparent; color: var(--fg-1); border: 1px solid var(--fg-1);
+        font-family: var(--font-sans); font-size: 13px; font-weight: 700; cursor: pointer;
+        transition: background-color var(--dur-fast) var(--ease-standard), color var(--dur-fast) var(--ease-standard);
+      }
+      .btn-secondary:hover { background: var(--fg-1); color: var(--surface); }
+
+      .kbd-hint {
+        border: 1px solid rgba(255, 255, 255, 0.3); background: rgba(255, 255, 255, 0.12);
+        padding: 2px 6px; font-family: var(--font-mono); font-size: 11px; line-height: 1;
+        color: rgba(255, 255, 255, 0.85);
+      }
+
+      .placeholder {
+        border: 2px dashed var(--border); background: var(--surface); padding: 40px;
+        text-align: center; font-size: 14px; color: var(--fg-2);
+      }
+      .card { border: 1px solid var(--border); background: var(--surface); padding: 24px; }
 
       /* Highlight-within-textarea: a backdrop renders the text with highlight
          marks, perfectly aligned behind a transparent-background textarea.
@@ -45,10 +176,9 @@
       .hl-backdrop,
       .hl-input {
         margin: 0;
-        padding: 8px 12px;
+        padding: 10px 12px;
         border: 1px solid transparent;
-        border-radius: 0.5rem;
-        font-family: 'JetBrains Mono', ui-monospace, monospace;
+        font-family: var(--font-mono);
         font-size: 13px;
         line-height: 20px;
         letter-spacing: normal;
@@ -62,16 +192,13 @@
         overflow: auto;
         pointer-events: none;
         color: transparent;
-        background: #fff;
+        background: var(--surface-sunken);
       }
-      .hl-backdrop mark {
-        border-radius: 2px;
-        color: transparent;
-      }
+      .hl-backdrop mark { color: transparent; }
       /* Words past the 30-word limit (shown live as you type). */
-      .hl-backdrop mark.hl-over { background: rgba(180, 35, 24, 0.16); }
+      .hl-backdrop mark.hl-over { background: rgba(228, 0, 43, 0.18); }
       /* Other rule violations, set when a check runs. Distinct amber shade. */
-      .hl-backdrop mark.hl-violation { background: rgba(245, 158, 11, 0.38); }
+      .hl-backdrop mark.hl-violation { background: rgba(242, 170, 0, 0.4); }
       .hl-input {
         position: relative;
         display: block;
@@ -80,94 +207,92 @@
         resize: vertical;
         overflow: hidden;
         background: transparent;
-        border-color: #e4e7ec;
-        color: #111418;
+        border-color: var(--grey-400);
+        color: var(--fg-1);
         outline: none;
-        transition: border-color 0.15s, box-shadow 0.15s;
+        transition: border-color var(--dur-fast) var(--ease-standard), box-shadow var(--dur-fast) var(--ease-standard);
       }
-      .hl-input::placeholder { color: #667085; }
+      .hl-input::placeholder { color: var(--fg-3); }
       .hl-input:focus {
-        border-color: #0b7285;
-        box-shadow: 0 0 0 3px rgba(11, 114, 133, 0.2);
+        border-color: var(--accent);
+        box-shadow: 0 0 0 3px rgba(228, 0, 43, 0.15);
       }
 
       /* Required-criteria annotation (Generate panel): each whole sentence that
          satisfies a criterion carries a faint tint of its (primary) criterion
          color at rest. Hovering a sentence deepens that tint; hovering a legend
          chip spotlights that criterion's sentence(s) in full color and dims the
-         rest; clicking a chip locks that spotlight. */
+         rest; clicking a chip locks that spotlight. Colours drawn from the
+         design system's signal palette (blue / red / green / amber / ink). */
       [data-email] { transition: color 0.12s ease; }
       mark.rc-sentence {
-        border-radius: 3px;
         padding: 1px 0;
         color: inherit;
         cursor: pointer;
         transition: background 0.12s ease, color 0.12s ease;
       }
       /* Resting tint, by the sentence's first (primary) criterion. */
-      mark.rc-sentence[data-primary='name'] { background: rgba(11, 114, 133, 0.1); }
-      mark.rc-sentence[data-primary='company'] { background: rgba(109, 40, 217, 0.09); }
-      mark.rc-sentence[data-primary='cta'] { background: rgba(6, 118, 71, 0.1); }
-      mark.rc-sentence[data-primary='automation'] { background: rgba(181, 71, 8, 0.1); }
-      mark.rc-sentence[data-primary='raphie'] { background: rgba(190, 24, 93, 0.09); }
+      mark.rc-sentence[data-primary='name'] { background: rgba(0, 70, 184, 0.12); }
+      mark.rc-sentence[data-primary='company'] { background: rgba(228, 0, 43, 0.1); }
+      mark.rc-sentence[data-primary='cta'] { background: rgba(0, 122, 69, 0.12); }
+      mark.rc-sentence[data-primary='automation'] { background: rgba(242, 170, 0, 0.22); }
+      mark.rc-sentence[data-primary='raphie'] { background: rgba(11, 11, 11, 0.09); }
       /* Spotlight: fade all the email text, then relight the focused criterion's
          sentence(s) in that criterion's color. */
-      [data-email][data-focus] { color: rgba(17, 20, 24, 0.26); }
-      [data-email][data-focus] mark.rc-sentence { background: rgba(17, 20, 24, 0.03); }
+      [data-email][data-focus] { color: rgba(11, 11, 11, 0.3); }
+      [data-email][data-focus] mark.rc-sentence { background: rgba(11, 11, 11, 0.03); }
       [data-email][data-focus='name'] mark.rc-sentence[data-keys~='name'],
       [data-email][data-focus='company'] mark.rc-sentence[data-keys~='company'],
       [data-email][data-focus='cta'] mark.rc-sentence[data-keys~='cta'],
       [data-email][data-focus='automation'] mark.rc-sentence[data-keys~='automation'],
       [data-email][data-focus='raphie'] mark.rc-sentence[data-keys~='raphie'] {
-        color: #111418;
+        color: var(--fg-1);
       }
-      [data-email][data-focus='name'] mark.rc-sentence[data-keys~='name'] { background: rgba(11, 114, 133, 0.22); }
-      [data-email][data-focus='company'] mark.rc-sentence[data-keys~='company'] { background: rgba(109, 40, 217, 0.2); }
-      [data-email][data-focus='cta'] mark.rc-sentence[data-keys~='cta'] { background: rgba(6, 118, 71, 0.2); }
-      [data-email][data-focus='automation'] mark.rc-sentence[data-keys~='automation'] { background: rgba(181, 71, 8, 0.2); }
-      [data-email][data-focus='raphie'] mark.rc-sentence[data-keys~='raphie'] { background: rgba(190, 24, 93, 0.18); }
+      [data-email][data-focus='name'] mark.rc-sentence[data-keys~='name'] { background: rgba(0, 70, 184, 0.24); }
+      [data-email][data-focus='company'] mark.rc-sentence[data-keys~='company'] { background: rgba(228, 0, 43, 0.2); }
+      [data-email][data-focus='cta'] mark.rc-sentence[data-keys~='cta'] { background: rgba(0, 122, 69, 0.22); }
+      [data-email][data-focus='automation'] mark.rc-sentence[data-keys~='automation'] { background: rgba(242, 170, 0, 0.42); }
+      [data-email][data-focus='raphie'] mark.rc-sentence[data-keys~='raphie'] { background: rgba(11, 11, 11, 0.16); }
       /* Sentence hover: deepen that sentence's own tint. Placed after the
          spotlight rules so that, while a spotlight is locked, hovering a dimmed
          sentence reveals it (its tint and full-strength text) too. */
-      [data-email][data-focus] mark.rc-sentence:hover { color: #111418; }
-      mark.rc-sentence[data-primary='name']:hover { background: rgba(11, 114, 133, 0.22); }
-      mark.rc-sentence[data-primary='company']:hover { background: rgba(109, 40, 217, 0.2); }
-      mark.rc-sentence[data-primary='cta']:hover { background: rgba(6, 118, 71, 0.2); }
-      mark.rc-sentence[data-primary='automation']:hover { background: rgba(181, 71, 8, 0.2); }
-      mark.rc-sentence[data-primary='raphie']:hover { background: rgba(190, 24, 93, 0.18); }
+      [data-email][data-focus] mark.rc-sentence:hover { color: var(--fg-1); }
+      mark.rc-sentence[data-primary='name']:hover { background: rgba(0, 70, 184, 0.24); }
+      mark.rc-sentence[data-primary='company']:hover { background: rgba(228, 0, 43, 0.2); }
+      mark.rc-sentence[data-primary='cta']:hover { background: rgba(0, 122, 69, 0.22); }
+      mark.rc-sentence[data-primary='automation']:hover { background: rgba(242, 170, 0, 0.42); }
+      mark.rc-sentence[data-primary='raphie']:hover { background: rgba(11, 11, 11, 0.16); }
 
       /* Interactive legend chips. */
       .rc-chip {
-        border-radius: 9999px;
         padding: 2px 9px 2px 7px;
         transition: background 0.12s ease;
       }
       .rc-chip[data-key] { cursor: pointer; }
-      .rc-chip[data-key]:hover { background: rgba(17, 20, 24, 0.06); }
-      .rc-chip.is-active { background: rgba(17, 20, 24, 0.1); }
+      .rc-chip[data-key]:hover { background: var(--grey-100); }
+      .rc-chip.is-active { background: var(--grey-200); }
       /* is-linked: emphasis added while the sentence this chip belongs to is hovered. */
-      .rc-chip.is-linked { background: rgba(17, 20, 24, 0.08); }
+      .rc-chip.is-linked { background: var(--grey-100); }
       .rc-chip.is-linked .rc-dot { transform: scale(1.35); }
       .rc-dot {
         display: inline-block;
         height: 0.625rem;
         width: 0.625rem;
         flex-shrink: 0;
-        border-radius: 9999px;
         transition: transform 0.12s ease;
       }
-      .rc-dot.rc-name { background: #0b7285; }
-      .rc-dot.rc-company { background: #6d28d9; }
-      .rc-dot.rc-cta { background: #067647; }
-      .rc-dot.rc-automation { background: #b54708; }
-      .rc-dot.rc-raphie { background: #be185d; }
+      .rc-dot.rc-name { background: #0046b8; }
+      .rc-dot.rc-company { background: #e4002b; }
+      .rc-dot.rc-cta { background: #007a45; }
+      .rc-dot.rc-automation { background: #f2aa00; }
+      .rc-dot.rc-raphie { background: #0b0b0b; }
 
       /* JSON syntax highlighting for surfaced errors. */
-      .tok-key { color: #0b7285; }
-      .tok-str { color: #067647; }
-      .tok-num { color: #b54708; }
-      .tok-bool { color: #6d28d9; }
-      .tok-null { color: #667085; }
+      .tok-key { color: #0046b8; }
+      .tok-str { color: #007a45; }
+      .tok-num { color: #7a5200; }
+      .tok-bool { color: #b5001f; }
+      .tok-null { color: var(--fg-3); }
     </style>
   </head>
   <body class="bg-canvas text-ink antialiased">
@@ -175,8 +300,8 @@
       <!-- Sidebar: request-type switcher -->
       <aside class="hidden w-64 shrink-0 flex-col border-r border-line bg-white md:flex">
         <div class="px-6 py-6">
-          <div class="text-lg font-bold tracking-tight">Raphie</div>
-          <div class="text-sm text-muted">Outreach console</div>
+          <div class="text-lg font-extrabold uppercase tracking-tight">Raphie</div>
+          <div class="text-xs font-semibold uppercase tracking-[0.08em] text-muted">Outreach console</div>
         </div>
         <nav class="flex-1 space-y-1 px-3" aria-label="Request type">
           <button data-nav="generate" class="nav-item">
@@ -198,8 +323,8 @@
             <span class="text-xs text-muted">Solarized CLI (live)</span>
           </a>
         </div>
-        <div class="flex items-center gap-2 px-6 py-5 text-xs text-muted">
-          <span class="h-2 w-2 rounded-full bg-pass"></span>
+        <div class="flex items-center gap-2 border-t border-line px-6 py-5 text-xs font-semibold uppercase tracking-[0.08em] text-muted">
+          <span class="h-2 w-2 bg-pass"></span>
           Local pipeline
         </div>
       </aside>
@@ -207,7 +332,7 @@
       <!-- Main -->
       <main class="flex-1">
         <header class="border-b border-line bg-white px-6 py-6 md:px-10">
-          <h1 data-title class="text-xl font-semibold tracking-tight">Generate email</h1>
+          <h1 data-title class="text-2xl font-extrabold tracking-tight">Generate email</h1>
           <p data-subtitle class="mt-1 text-sm text-muted">
             Run the full pipeline: GTM lookup, generation, and output checks.
           </p>
@@ -217,7 +342,7 @@
           <!-- GENERATE -->
           <section data-panel-body="generate" class="is-active">
             <div class="grid gap-8 lg:grid-cols-[minmax(0,24rem)_1fr]">
-              <form data-form="generate" class="space-y-5 rounded-xl border border-line bg-white p-6">
+              <form data-form="generate" class="space-y-5 border border-line bg-white p-6">
                 <div>
                   <label class="mb-1.5 block text-sm font-medium" for="g-name">Recipient name</label>
                   <input id="g-name" name="name" value="Alex Gould" class="field" />
@@ -231,8 +356,8 @@
                   <textarea id="g-desc" name="description" rows="4" class="field">A sportsbook operator with high withdrawal volume and frequent KYC tickets</textarea>
                 </div>
                 <div>
-                  <span class="mb-1.5 block text-sm font-medium">Tone</span>
-                  <div class="tone-group inline-flex rounded-lg border border-line p-0.5" role="group" aria-label="Tone">
+                  <span class="form-label mb-1.5 block text-sm font-medium">Tone</span>
+                  <div class="tone-group inline-flex border border-line p-0.5" role="group" aria-label="Tone">
                     <button type="button" data-tone="direct" class="tone-btn">Direct</button>
                     <button type="button" data-tone="warm" class="tone-btn">Warm</button>
                   </div>
@@ -252,7 +377,7 @@
           <!-- GTM LOOKUP -->
           <section data-panel-body="gtm">
             <div class="grid gap-8 lg:grid-cols-[minmax(0,24rem)_1fr]">
-              <form data-form="gtm" class="space-y-5 rounded-xl border border-line bg-white p-6">
+              <form data-form="gtm" class="space-y-5 border border-line bg-white p-6">
                 <div>
                   <label class="mb-1.5 block text-sm font-medium" for="gtm-name">Company</label>
                   <input id="gtm-name" name="name" value="Big Bet Sports" class="field" />
@@ -274,7 +399,7 @@
           <!-- CONSTRAINT CHECK -->
           <section data-panel-body="constraints">
             <div class="grid gap-8 lg:grid-cols-[minmax(0,32rem)_1fr]">
-              <form data-form="constraints" class="space-y-5 rounded-xl border border-line bg-white p-6">
+              <form data-form="constraints" class="space-y-5 border border-line bg-white p-6">
                 <div>
                   <label class="mb-1.5 block text-sm font-medium" for="c-text">Email text</label>
                   <div class="hl-wrap">
@@ -301,40 +426,6 @@
       </main>
     </div>
 
-    <style type="text/tailwindcss">
-      @layer components {
-        .nav-item {
-          @apply flex w-full flex-col items-start gap-0.5 rounded-lg border-l-2 border-transparent px-3 py-2.5 text-left text-sm font-medium text-ink transition hover:bg-canvas;
-        }
-        .nav-item.is-active {
-          @apply border-accent bg-accent-soft text-accent-ink;
-        }
-        .field {
-          @apply w-full rounded-lg border border-line bg-white px-3 py-2 text-sm text-ink outline-none transition placeholder:text-muted focus:border-accent focus:ring-2 focus:ring-accent/20;
-        }
-        .tone-btn {
-          @apply rounded-md px-4 py-1.5 text-sm font-medium text-muted transition;
-        }
-        .tone-btn.is-active {
-          @apply bg-accent text-white;
-        }
-        .btn-primary {
-          @apply rounded-lg bg-accent px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-accent-ink focus:outline-none focus:ring-2 focus:ring-accent/30 disabled:cursor-not-allowed disabled:opacity-60;
-        }
-        .kbd-hint {
-          @apply rounded border border-white/25 bg-white/10 px-1.5 py-0.5 font-mono text-[11px] font-normal leading-none text-white/80;
-        }
-        .btn-secondary {
-          @apply rounded-lg border border-line bg-white px-3 py-2 text-sm font-medium text-ink transition hover:bg-canvas;
-        }
-        .placeholder {
-          @apply rounded-xl border border-dashed border-line bg-white/60 p-10 text-center text-sm text-muted;
-        }
-        .card {
-          @apply rounded-xl border border-line bg-white p-6;
-        }
-      }
-    </style>
     <script src="/app.js"></script>
   </body>
 </html>
