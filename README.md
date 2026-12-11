@@ -40,6 +40,10 @@ The CLI will prompt for:
 npm run web   # then open http://127.0.0.1:4317
 ```
 
+**Live demo:** <https://peaceful-basin-33408-182c0bf5878d.herokuapp.com/> (hosted on
+Heroku). The `/terminal` mock there is fully client-side; the live-pipeline
+endpoints need an `OPENAI_API_KEY` configured on the dyno.
+
 A small Tailwind dashboard for exercising the pipeline without the terminal. The
 sidebar switches between three request types:
 

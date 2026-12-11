@@ -2,7 +2,8 @@
 
 // Entry point: collect input, enrich with GTM hints, generate the email, print.
 //
-// The output constraint validator is a separate piece and not wired in yet.
+// Generation enforces the output rules itself (regenerating on violations);
+// this then re-validates the final draft and warns if anything slipped through.
 
 import { config } from './config.js';
 import { InputCollector } from './cli.js';
