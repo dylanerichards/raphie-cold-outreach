@@ -98,15 +98,32 @@
 
       /* ---- Component classes (mirrors components.css) ---- */
       .nav-item {
-        display: flex; width: 100%; flex-direction: column; align-items: flex-start;
-        gap: 2px; border-left: 2px solid transparent; padding: 10px 12px;
+        display: flex; width: 100%; align-items: center; justify-content: space-between;
+        gap: 10px; border-left: 2px solid transparent; padding: 10px 12px;
         text-align: left; font-size: 13px; font-weight: 700; color: var(--fg-1);
         text-decoration: none; cursor: pointer;
         transition: background-color var(--dur-fast) var(--ease-standard), border-color var(--dur-fast) var(--ease-standard);
       }
-      .nav-item > span:last-child { font-weight: 500; }
+      .nav-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+      .nav-text > span:last-child { font-weight: 500; }
       .nav-item:hover { background: var(--surface-sunken); }
       .nav-item.is-active { border-left-color: var(--accent); background: var(--accent-soft); color: var(--fg-1); }
+      /* Key-cap shortcut indicators on each tab. */
+      .nav-key {
+        display: inline-flex; align-items: center; justify-content: center; flex: none;
+        min-width: 20px; height: 20px; padding: 0 5px; border: 1px solid var(--grey-400);
+        background: var(--surface); font-family: var(--font-mono); font-size: 11px;
+        font-weight: 500; line-height: 1; color: var(--fg-2);
+        transition: color var(--dur-fast) var(--ease-standard), border-color var(--dur-fast) var(--ease-standard);
+      }
+      .nav-item:hover .nav-key { border-color: var(--fg-1); color: var(--fg-1); }
+      .nav-item.is-active .nav-key { border-color: var(--accent); color: var(--accent); }
+      /* Clickable wordmark → home (Generate email). */
+      .nav-home { display: block; width: 100%; background: transparent; border: 0; cursor: pointer; }
+      .nav-home > div:first-child { transition: color var(--dur-fast) var(--ease-standard); }
+      .nav-home:hover > div:first-child { color: var(--accent); }
+      .nav-hint { font-family: var(--font-mono); font-size: 11px; line-height: 1.5; color: var(--fg-3); }
+      .nav-hint kbd { color: var(--fg-2); font-weight: 500; }
 
       /* Form labels: uppercase, tracked, bold — the system's label role. */
       form[data-form] label,
@@ -299,28 +316,42 @@
     <div class="flex min-h-screen">
       <!-- Sidebar: request-type switcher -->
       <aside class="hidden w-64 shrink-0 flex-col border-r border-line bg-white md:flex">
-        <div class="px-6 py-6">
+        <button type="button" data-home class="nav-home px-6 py-6" aria-label="Home — Generate email">
           <div class="text-lg font-extrabold uppercase tracking-tight">Raphie</div>
           <div class="text-xs font-semibold uppercase tracking-[0.08em] text-muted">Outreach console</div>
-        </div>
+        </button>
         <nav class="flex-1 space-y-1 px-3" aria-label="Request type">
-          <button data-nav="generate" class="nav-item">
-            <span>Generate email</span>
-            <span class="text-xs text-muted">Full pipeline</span>
+          <button data-nav="generate" class="nav-item" aria-keyshortcuts="1 h">
+            <span class="nav-text">
+              <span>Generate email</span>
+              <span class="text-xs text-muted">Full pipeline</span>
+            </span>
+            <kbd class="nav-key" aria-hidden="true">1</kbd>
           </button>
-          <button data-nav="gtm" class="nav-item">
-            <span>GTM lookup</span>
-            <span class="text-xs text-muted">Helper hints</span>
+          <button data-nav="gtm" class="nav-item" aria-keyshortcuts="2">
+            <span class="nav-text">
+              <span>GTM lookup</span>
+              <span class="text-xs text-muted">Helper hints</span>
+            </span>
+            <kbd class="nav-key" aria-hidden="true">2</kbd>
           </button>
-          <button data-nav="constraints" class="nav-item">
-            <span>Constraint check</span>
-            <span class="text-xs text-muted">Validate any text</span>
+          <button data-nav="constraints" class="nav-item" aria-keyshortcuts="3">
+            <span class="nav-text">
+              <span>Constraint check</span>
+              <span class="text-xs text-muted">Validate any text</span>
+            </span>
+            <kbd class="nav-key" aria-hidden="true">3</kbd>
           </button>
         </nav>
+        <div class="px-6 pb-3 nav-hint">
+          <kbd>1</kbd>–<kbd>3</kbd> switch tabs · <kbd>H</kbd> home
+        </div>
         <div class="px-3 pb-2">
           <a href="/terminal" class="nav-item">
-            <span>Terminal demo</span>
-            <span class="text-xs text-muted">Solarized CLI (live)</span>
+            <span class="nav-text">
+              <span>Terminal demo</span>
+              <span class="text-xs text-muted">Solarized CLI (live)</span>
+            </span>
           </a>
         </div>
         <div class="flex items-center gap-2 border-t border-line px-6 py-5 text-xs font-semibold uppercase tracking-[0.08em] text-muted">

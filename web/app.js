@@ -609,6 +609,25 @@ function init() {
   for (const nav of document.querySelectorAll('[data-nav]')) {
     nav.addEventListener('click', () => setPanel(nav.dataset.nav));
   }
+
+  // The wordmark is "home" — it returns to the Generate email tab.
+  const home = $('[data-home]');
+  if (home) home.addEventListener('click', () => setPanel('generate'));
+
+  // Keyboard shortcuts: 1/2/3 pick a tab in sidebar order, H goes home
+  // (Generate). Ignored while typing in a field or when a modifier is held, so
+  // they never clash with text entry or Cmd/Ctrl browser shortcuts.
+  const SHORTCUTS = { 1: 'generate', 2: 'gtm', 3: 'constraints', h: 'generate' };
+  document.addEventListener('keydown', (e) => {
+    if (e.metaKey || e.ctrlKey || e.altKey) return;
+    const t = e.target;
+    if (t && (t.isContentEditable || /^(input|textarea|select)$/i.test(t.tagName))) return;
+    const panel = SHORTCUTS[e.key.toLowerCase()];
+    if (!panel) return;
+    e.preventDefault();
+    setPanel(panel);
+  });
+
   for (const btn of document.querySelectorAll('[data-tone]')) {
     btn.addEventListener('click', () => setTone(btn.dataset.tone));
   }
